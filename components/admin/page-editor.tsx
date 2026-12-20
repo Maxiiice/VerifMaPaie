@@ -28,8 +28,8 @@ export function PageEditor({ page }: { page: PageData | null }) {
         <Field id="pg-kind" label="Type" errors={e.kind}>
           <select name="kind" defaultValue={page?.kind ?? "BLOG"} className="h-11 rounded-xl border border-input bg-card px-3 text-sm">
             <option value="BLOG">Article de blog (/blog/…)</option>
-            <option value="SEO">Page SEO (/…)</option>
-            <option value="LEGAL">Page légale (/…)</option>
+            <option value="SEO">Page SEO (/guides/…)</option>
+            <option value="LEGAL">Page légale (/guides/…)</option>
           </select>
         </Field>
       </div>

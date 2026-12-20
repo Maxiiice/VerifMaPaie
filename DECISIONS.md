@@ -252,3 +252,74 @@ Les limites connues sont regroupées à la fin.
     `lib/flags.ts`), et d'autres flags peuvent être créés ;
   - paramètres du site en JSON ;
   - journal des erreurs filtrable (niveau, message, chemin, digest).
+
+## Phase 6 — Sécurité, RGPD, finition
+
+- **CSRF** :
+  - les Server Actions s'appuient sur la vérification d'origine intégrée à Next ;
+  - toutes les routes `POST`/`DELETE` (synchro, push, logs, PDF de réclamation, export admin) contrôlent l'en-tête `Origin` (`isSameOrigin`) ;
+  - les cookies de session sont `SameSite=Lax` et `HttpOnly`.
+- **Rate limiting** : compteur en base (table `RateLimit`), qui fonctionne avec plusieurs instances.
+  - Limités : connexion (par e-mail et IP), inscription, mot de passe oublié, démo, dépôt de bulletins, synchro, journal client.
+  - Limités aussi, par compte : changement de mot de passe, suppression de compte, export des données.
+- **Validation** : Zod sur toutes les entrées (formulaires, routes, paramètres d'URL des tables d'administration).
+- **En-têtes de sécurité** : CSP stricte sans source externe, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`,
+  `Permissions-Policy`, COOP. La CSP garde `'unsafe-inline'` pour les scripts d'amorçage : un nonce imposerait le rendu dynamique de toutes les
+  pages, ce qui casserait le shell statique.
+- **Proxy** :
+  - un jeton non administrateur reçoit un 403 avant tout rendu de `/admin` ;
+  - le mode maintenance répond 503 partout sauf sur l'administration.
+- **RGPD** :
+  - « Mon compte » permet d'exporter toutes les données en JSON (sans empreinte de mot de passe ni secret technique), y compris la liste des
+    accès d'administrateurs, et de supprimer le compte (mot de passe et saisie de « SUPPRIMER ») avec effacement des fichiers chiffrés ;
+  - la politique de confidentialité décrit l'accès administrateur à motif, sa durée et le journal inaltérable ;
+  - les mentions légales lisent les informations de l'éditeur dans des variables d'environnement (`LEGAL_*`).
+- **Mention « outil d'aide »** : présente dans le pied de page, sous chaque guide, dans la case à cocher de l'inscription et dans les mentions
+  légales.
+- **Onboarding en 3 étapes** (`/app/bienvenue`), ouvert juste après l'inscription :
+  - contrat ;
+  - taux (dépôt du dernier bulletin pour préremplir, saisie manuelle, ou plus tard) ;
+  - pointage (fonctionnement, installation de la PWA, rappels).
+  - On peut le passer. L'accueil ne redirige plus vers l'onboarding : il affiche un rappel « Terminez la prise en main ». Une redirection
+    serveur `/app` → `/app/bienvenue` restait en cache côté client (préchargement, Activity) et renvoyait l'utilisateur à l'onboarding juste
+    après l'avoir terminé.
+- **Contenu public** :
+  - guides SEO rédigés sans aucun taux chiffré, avec données structurées HowTo et FAQPage ;
+  - FAQ, blog (`/blog/…`) et pages SEO ou légales éditées dans l'admin (`/guides/…`), mises en cache (`"use cache"`, tag `content`) et
+    invalidées par `updateTag` à chaque modification ;
+  - sans entrée en base, la FAQ affiche un contenu par défaut ;
+  - sitemap dynamique ; `robots.txt` exclut `/app`, `/admin` et `/api`.
+- **Seed** (`npm run db:seed`) :
+  - 1 admin (clé TOTP affichée) ;
+  - un intérimaire, un salarié en CDI et un en CDD, chacun avec deux mois de pointages ;
+  - un bulletin d'intérim avec une erreur volontaire (HS sous-majorées) ;
+  - refusé en production sauf `SEED_FORCE=1`, lancé avec la condition `react-server` pour réutiliser les modules serveur.
+- **Performance** :
+  - polices allégées (axe `SOFT` de Fraunces retiré, −53 Ko) ;
+  - police d'interface en `display: optional` ;
+  - `Toaster` et `TooltipProvider` sortis du layout racine pour alléger les pages publiques.
+- **Outils d'exécution** : `tsx`, `dotenv` et `prisma` sont des dépendances de production (scripts planifiés, migrations), et
+  `ecosystem.config.cjs` décrit l'application et les crons pour PM2.
+
+## Limites connues
+
+- **Lighthouse mobile** : la performance simulée (4G lente) est de 81 à 90, sous l'objectif de 95, alors que le LCP observé est de 0,74 s.
+  Desktop : 99 à 100 sur les 4 axes. L'écart vient surtout du JavaScript de base de Next et React (~180 Ko compressés) intégré au calcul
+  simulé. Détails dans `docs/lighthouse/README.md`.
+- **CSP** : `'unsafe-inline'` pour les scripts (pas de nonce, choix lié à Cache Components). Lighthouse signale un problème CSP non détaillé
+  sur le simulateur (bonnes pratiques à 96), non reproduit dans la console de Chromium.
+- **Lecture des bulletins** : le parsing est heuristique (colonnes base, taux, montant reconnues par cohérence arithmétique). Les mises en page
+  très atypiques ou les photos de mauvaise qualité demandent une correction manuelle. Le dictionnaire de synonymes s'enrichit depuis l'admin.
+- **Contrôles** : seules les règles paramétrées par l'utilisateur sont vérifiées. Aucun contrôle de conformité légale : minima conventionnels,
+  plafonds, exonérations, taux de cotisations « officiels ».
+- **Congés et RTT** : acquisition mensuelle simple selon le taux saisi, sans gestion des périodes de référence ni du fractionnement.
+- **Réinitialisation des formulaires** : après une erreur de validation, React 19 vide les champs non contrôlés de certains formulaires
+  d'action (on doit par exemple ressaisir « SUPPRIMER »).
+- **Comptes administrateurs** : ils ne peuvent pas être supprimés une fois qu'ils ont des entrées au journal d'audit (triggers
+  d'inaltérabilité) ; on les suspend ou on les réinitialise en CLI.
+- **Rappels** : l'envoi dépend de la tâche planifiée (granularité de 15 minutes) et des notifications Web Push du navigateur. Sur iOS, il faut
+  installer la PWA.
+- **OCR** : sans `TESSDATA_PATH`, le modèle de langue est téléchargé une fois depuis le CDN de tesseract (aucune donnée utilisateur envoyée).
+- **E-mails** : sans `SMTP_URL`, ils ne partent pas (affichés dans la console en développement).
+- **Tests sous Windows** : Vitest plante parfois au démarrage (« reading 'config' »), toujours quand on filtre des fichiers ; relancer la suite
+  complète suffit.

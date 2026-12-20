@@ -3,22 +3,24 @@ import { expect, test } from "@playwright/test";
 const email = `e2e-${Date.now()}@example.test`;
 const password = "motdepasse2026";
 
-test("inscription → contrat → saisie manuelle → calendrier", async ({ page }) => {
+test("inscription → onboarding (contrat) → saisie manuelle → calendrier", async ({ page }) => {
   await page.goto("/inscription");
   await page.getByLabel("Prénom (facultatif)").fill("Camille");
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Créer mon espace" }).click();
-  await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
-
-  await page.goto("/app/contrats/nouveau");
+  await expect(page).toHaveURL(/\/app\/bienvenue/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Pour commencer, votre contrat" })).toBeVisible();
   await page.getByLabel("Nom du contrat").fill("Intérim entrepôt");
   await page.getByLabel("Employeur ou agence d'intérim").fill("Agence Test");
   await page.getByLabel("Début", { exact: true }).fill("2026-01-01");
   await page.getByLabel("Heures par semaine").fill("35");
-  await page.getByRole("button", { name: "Créer le contrat" }).click();
-  await expect(page.getByRole("heading", { name: "Intérim entrepôt" })).toBeVisible();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { name: "Les taux de votre bulletin" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Plus tard, continuer" }).click();
+  await page.getByRole("button", { name: "C'est parti" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Bonjour Camille", { timeout: 20_000 });
 
   await page.goto("/app/heures/nouveau?jour=2026-03-10");
   await page.getByLabel("Début").fill("08:00");

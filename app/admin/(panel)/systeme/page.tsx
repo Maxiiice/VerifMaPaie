@@ -1,4 +1,4 @@
-import { ActionForm } from "@/components/admin/action-form";
+import { ActionForm } from "@/components/forms/action-form";
 import { Check, InlineAction } from "@/components/admin/check";
 import { DataTable } from "@/components/admin/data-table";
 import { AdminHeader } from "@/components/admin/stat";

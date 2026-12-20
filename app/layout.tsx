@@ -1,22 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
 import { ThemeScript } from "@/components/theme/theme-script";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const display = Fraunces({
   subsets: ["latin"],
   variable: "--font-display-serif",
-  axes: ["opsz", "SOFT"],
+  axes: ["opsz"],
   display: "swap",
 });
 
 const ui = Schibsted_Grotesk({
   subsets: ["latin"],
   variable: "--font-ui",
-  display: "swap",
+  // « optional » : le texte (souvent l'élément LCP) s'affiche tout de suite avec un repli aux métriques ajustées.
+  display: "optional",
 });
 
 const figures = Geist_Mono({
@@ -66,8 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Aller au contenu
         </a>
-        <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-        <Toaster />
+        {children}
       </body>
     </html>
   );

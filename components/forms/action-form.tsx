@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import type { FormState } from "@/lib/validation/auth";
 import { cn } from "cn";
 
-/** Formulaire d'administration générique : erreurs et confirmation affichées en tête. */
+/** Formulaire générique (Server Action) : erreurs et confirmation affichées en tête. */
 export function ActionForm({
   action,
   children,
@@ -27,7 +27,7 @@ export function ActionForm({
   useEffect(() => {
     if (state.ok && resetOnSuccess) ref.current?.reset();
   }, [state, resetOnSuccess]);
-  const errors = Object.entries(state.fieldErrors ?? {}).flatMap(([k, v]) => (v ?? []).map((m) => `${k} : ${m}`));
+  const errors = [...new Set(Object.values(state.fieldErrors ?? {}).flatMap((v) => v ?? []))];
   return (
     <form ref={ref} action={formAction} className={cn("grid gap-3", className)}>
       <FormAlert>

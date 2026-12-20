@@ -1,36 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VérifMaPaie
 
-## Getting Started
+Webapp française, pensée d'abord pour le mobile, qui aide les salariés à **pointer leurs heures** (même hors ligne) et à **vérifier leur bulletin de
+paie ligne par ligne**. Elle couvre l'intérim, le CDI, le CDD, le temps partiel, le travail saisonnier et l'apprentissage, y compris plusieurs
+contrats en parallèle.
 
-First, run the development server:
+> Outil d'aide : il ne remplace pas un expert paie. **Aucun taux légal n'est codé en dur** : l'application utilise les taux que l'utilisateur lit
+> sur son bulletin (profil de paie versionné par date d'effet). Une valeur vide signifie « non paramétré » et la ligne n'est pas contrôlée.
+
+## Fonctionnalités
+
+- **Heures** :
+  - chrono « Je commence / Je termine » hors ligne, synchronisé au retour du réseau ;
+  - saisie manuelle et modèles d'horaires ;
+  - calendrier et compteurs : heures normales, HS par tranche, complémentaires, nuit, dimanche, jours fériés, astreintes ;
+  - alertes de durée du travail ;
+  - frais (paniers, kilomètres).
+- **Moteur de paie pur et testé** : paie attendue recalculée à partir des heures et des taux du profil.
+- **Analyse de bulletin** :
+  - dépôt chiffré (AES-256-GCM) ;
+  - lecture du PDF, ou OCR local pour les scans et les photos ;
+  - correction manuelle des lignes ;
+  - contrôles ligne à ligne, verdict OK / écart / manquant / non paramétré, rapport PDF ;
+  - profil de paie prérempli depuis le bulletin ;
+  - alerte quand un taux change.
+- **Bonus** :
+  - simulateur brut ↔ net ;
+  - courrier de réclamation en PDF ;
+  - compteurs de congés payés et de RTT ;
+  - historique et graphiques ;
+  - export des heures en PDF et CSV ;
+  - rappels Web Push ;
+  - mode démo.
+- **Administration `/admin`** :
+  - accès SUPER_ADMIN avec 2FA TOTP obligatoire ;
+  - tableau de bord ;
+  - gestion des utilisateurs : recherche, filtres, suspension, réinitialisation, suppression, export CSV ;
+  - accès aux données personnelles **avec motif obligatoire** et journal d'audit inaltérable ;
+  - contenu (pages SEO et blog, FAQ, annonces, e-mails), dictionnaire du parser, feature flags, maintenance, journal des erreurs.
+- **RGPD** :
+  - export JSON de toutes les données et suppression du compte ;
+  - politique de confidentialité qui détaille l'accès administrateur.
+- **Public** :
+  - landing page, guides SEO (`/verifier-fiche-de-paie`, `/calcul-heures-interim`), FAQ, blog ;
+  - sitemap, robots, données structurées ;
+  - onboarding en 3 étapes.
+
+## Stack
+
+- **Framework** : Next.js 16 (App Router, React Server Components, Server Actions, Cache Components), React 19, TypeScript strict.
+- **Interface** : Tailwind CSS v4 et shadcn/ui, avec un design system dans `components/ui` (tokens CSS dans `app/globals.css`) ; Motion pour les
+  animations.
+- **Données et authentification** : Prisma 7 et MySQL 8, Auth.js v5 (JWT, identifiants), Zod pour la validation.
+- **Bulletins** : pdf-parse, tesseract.js et pdf-lib.
+- **Tests** : Vitest et Playwright.
+- **Déploiement** : VPS avec Apache2, PM2 et MySQL (voir [DEPLOY.md](DEPLOY.md)).
+
+## Démarrer en local
+
+Prérequis : Node.js 24 et MySQL 8.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # renseigner DATABASE_URL, AUTH_SECRET, ENCRYPTION_KEY (openssl rand -base64 32)
+npm run db:migrate            # applique les migrations
+npm run db:seed               # données fictives : 1 admin, intérimaire, CDI, CDD (+ bulletin avec erreur volontaire)
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Comptes créés par le seed. Le mot de passe de tous ces comptes est `SEED_PASSWORD`, par défaut `Demo-verifmapaie-2026`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Compte | Profil |
+|---|---|
+| `interim@verifmapaie.test` | intérimaire : 2 mois de pointages, bulletin dont les heures supplémentaires sont sous-majorées |
+| `cdi@verifmapaie.test` | salarié en CDI : 2 mois de pointages |
+| `cdd@verifmapaie.test` | salarié en CDD : 2 mois de pointages |
+| `admin@verifmapaie.test` | administrateur : la clé TOTP est affichée par le seed, à ajouter dans une application d'authentification |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Pour créer un vrai administrateur : `npm run admin:create -- --email vous@exemple.fr`.
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Commande | Rôle |
+|---|---|
+| `npm run dev` / `build` / `start` | développement, build de production, serveur |
+| `npm run lint` / `typecheck` | ESLint, TypeScript |
+| `npm test` | tests unitaires (Vitest) |
+| `npm run test:e2e` | tests de bout en bout (Playwright, sur le build de production, port 3100) |
+| `npm run db:migrate` / `db:seed` / `db:check` | migrations, données fictives, vérification de la base |
+| `npm run admin:create` | création ou réinitialisation d'un SUPER_ADMIN (2FA) |
+| `npm run reminders` | envoi des rappels de pointage (cron toutes les 15 min) |
+| `npm run maintenance` | purge des démos, jetons et compteurs expirés (cron horaire) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Organisation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+app/(public)     pages publiques (landing, guides, simulateur, FAQ, blog, légal, auth, démo)
+app/(app)/app    application connectée (heures, bulletins, contrats, paie, compte, onboarding…)
+app/admin        back-office (layout séparé, 2FA)
+components/ui    design system
+lib/payroll      moteur de paie pur (sans E/S)
+lib/payslip      lecture, parsing et contrôles des bulletins
+lib/time         calcul des heures, jours fériés, congés, fuseau Europe/Paris
+lib/server       accès aux données (DAL), audit, stockage chiffré, contenu, paramètres
+prisma           schéma et migrations (triggers d'inaltérabilité du journal d'audit)
+tests            unitaires (Vitest) et bout en bout (Playwright)
+```
 
-## Deploy on Vercel
+## Documentation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [DECISIONS.md](DECISIONS.md) : choix techniques et fonctionnels phase par phase, et limites connues.
+- [DEPLOY.md](DEPLOY.md) : installation sur un VPS (Apache2, PM2, MySQL, cron, sauvegardes).
+- [docs/lighthouse/](docs/lighthouse/README.md) : rapport Lighthouse.

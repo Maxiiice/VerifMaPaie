@@ -199,7 +199,6 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     font-optical-sizing: auto;
-    font-variation-settings: "SOFT" 50;
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
@@ -316,54 +315,54 @@
     line-height: 1.7;
     color: var(--foreground);
   }
-  .prose-app > * + * {
+  .prose-app > * + *, .prose-app > .contents > * + * {
     margin-top: 1em;
   }
-  .prose-app h2 {
+  .prose-app h2:not(:where(.not-prose, .not-prose *)) {
     margin-top: 2em;
     font-size: 1.5rem;
     line-height: 1.25;
     font-weight: 650;
     scroll-margin-top: 5rem;
   }
-  .prose-app h3 {
+  .prose-app h3:not(:where(.not-prose, .not-prose *)) {
     margin-top: 1.6em;
     font-size: 1.2rem;
     font-weight: 650;
     scroll-margin-top: 5rem;
   }
-  .prose-app ul {
+  .prose-app ul:not(:where(.not-prose, .not-prose *)) {
     list-style: disc;
     padding-left: 1.25rem;
   }
-  .prose-app ol {
+  .prose-app ol:not(:where(.not-prose, .not-prose *)) {
     list-style: decimal;
     padding-left: 1.25rem;
   }
-  .prose-app li + li {
+  .prose-app li + li:not(:where(.not-prose, .not-prose *)) {
     margin-top: 0.35em;
   }
-  .prose-app a {
+  .prose-app a:not(:where(.not-prose, .not-prose *)) {
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
   }
-  .prose-app a:hover {
+  .prose-app a:not(:where(.not-prose, .not-prose *)):hover {
     text-decoration-color: currentColor;
   }
-  .prose-app blockquote {
+  .prose-app blockquote:not(:where(.not-prose, .not-prose *)) {
     border-left: 3px solid var(--marker);
     padding-left: 1rem;
     color: var(--muted-foreground);
   }
-  .prose-app code {
+  .prose-app code:not(:where(.not-prose, .not-prose *)) {
     font-family: var(--font-mono);
     font-size: 0.9em;
     background: var(--muted);
     border-radius: 0.35rem;
     padding: 0.1em 0.35em;
   }
-  .prose-app hr {
+  .prose-app hr:not(:where(.not-prose, .not-prose *)) {
     border-color: var(--border);
     margin-block: 2em;
   }

@@ -80,6 +80,13 @@ export default async function TodayPage() {
         }
       />
 
+      {!user.onboardedAt && !user.isDemo && active.length > 0 && (
+        <Link href="/app/bienvenue?etape=2" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border bg-marker/40 px-4 py-3 text-sm font-medium">
+          Terminez la prise en main : vos taux, puis le pointage.
+          <span aria-hidden>→</span>
+        </Link>
+      )}
+
       {active.length === 0 ? (
         <EmptyState
           art="folder"
@@ -87,7 +94,7 @@ export default async function TodayPage() {
           description="Indiquez votre employeur ou votre agence et votre durée hebdomadaire : c'est tout ce qu'il faut pour pointer."
           action={
             <Button asChild size="lg">
-              <Link href="/app/contrats/nouveau">Créer mon contrat</Link>
+              <Link href={user.onboardedAt ? "/app/contrats/nouveau" : "/app/bienvenue"}>Créer mon contrat</Link>
             </Button>
           }
         />

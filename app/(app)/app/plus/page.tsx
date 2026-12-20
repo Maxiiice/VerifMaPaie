@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3, Bell, Calculator, FolderKanban, Palmtree, Scale } from "lucide-react";
+import { ArrowRight, BarChart3, Bell, Calculator, FolderKanban, Palmtree, Scale, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { requireUser } from "@/lib/server/dal";
 
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/app/simulateur", label: "Simulateur brut ↔ net", text: "Avec les cotisations de votre profil.", Icon: Scale },
   { href: "/app/conges", label: "Congés et RTT", text: "Jours acquis, pris et restants.", Icon: Palmtree },
   { href: "/app/rappels", label: "Rappels", text: "Une notification si vous oubliez de pointer.", Icon: Bell },
+  { href: "/app/compte", label: "Mon compte", text: "Export de vos données, mot de passe, suppression.", Icon: UserRound },
 ];
 
 export default async function MorePage() {

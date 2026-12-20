@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { ActionForm } from "@/components/admin/action-form";
+import { ActionForm } from "@/components/forms/action-form";
 import { Check, InlineAction } from "@/components/admin/check";
 import { AdminHeader } from "@/components/admin/stat";
 import { Badge } from "@/components/ui/badge";
@@ -154,7 +154,7 @@ export default async function ContentPage() {
                     </Link>{" "}
                     {!pg.published && <Badge variant="unset">Brouillon</Badge>}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">/{pg.kind === "BLOG" ? `blog/${pg.slug}` : pg.slug}</td>
+                  <td className="px-3 py-2 font-mono text-xs">/{pg.kind === "BLOG" ? `blog/${pg.slug}` : `guides/${pg.slug}`}</td>
                   <td className="px-3 py-2">{KIND[pg.kind]}</td>
                   <td className="px-3 py-2">{fmt.dateShort(pg.updatedAt)}</td>
                   <td className="px-3 py-2 text-right">

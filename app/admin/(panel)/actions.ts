@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { PAYSLIP_CODE_KEYS } from "@/lib/payslip/codes";
 import { audit } from "@/lib/server/audit";
+import { CONTENT_TAG } from "@/lib/server/content";
 import { requireAdmin } from "@/lib/server/dal";
 import { sendTemplatedEmail } from "@/lib/server/mailer";
 import { invalidateSettings } from "@/lib/server/settings";
@@ -107,7 +108,8 @@ export async function savePageAction(_prev: FormState, fd: FormData): Promise<Fo
   const values = { ...data, published: !!published, publishedAt: published ? new Date() : null };
   const page = pid ? await db.page.update({ where: { id: pid }, data: values }) : await db.page.create({ data: values });
   await audit(admin, { action: pid ? "CONTENT_PAGE_UPDATE" : "CONTENT_PAGE_CREATE", targetType: "Page", targetId: page.id, reason: `Contenu : ${page.slug}` });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
   redirect("/admin/contenu");
 }
 
@@ -116,7 +118,8 @@ export async function deletePageAction(fd: FormData) {
   const pid = String(fd.get("id") ?? "");
   const page = await db.page.delete({ where: { id: pid } }).catch(() => null);
   if (page) await audit(admin, { action: "CONTENT_PAGE_DELETE", targetType: "Page", targetId: pid, reason: `Contenu : ${page.slug}` });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
 }
 
 export async function saveFaqAction(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -128,7 +131,8 @@ export async function saveFaqAction(_prev: FormState, fd: FormData): Promise<For
   const { id: fid, published, ...data } = p.data;
   const item = fid ? await db.faqItem.update({ where: { id: fid }, data: { ...data, published: !!published } }) : await db.faqItem.create({ data: { ...data, published: !!published } });
   await audit(admin, { action: "CONTENT_FAQ_SAVE", targetType: "FaqItem", targetId: item.id, reason: "Contenu : FAQ" });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
   return { ok: true, message: "Question enregistrée." };
 }
 
@@ -137,7 +141,8 @@ export async function deleteFaqAction(fd: FormData) {
   const fid = String(fd.get("id") ?? "");
   await db.faqItem.deleteMany({ where: { id: fid } });
   await audit(admin, { action: "CONTENT_FAQ_DELETE", targetType: "FaqItem", targetId: fid, reason: "Contenu : FAQ" });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
 }
 
 export async function saveAnnouncementAction(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -158,7 +163,8 @@ export async function saveAnnouncementAction(_prev: FormState, fd: FormData): Pr
   const data = { title: d.title, body: d.body, level: d.level, startsAt: new Date(`${d.startsAt}T00:00:00Z`), endsAt: d.endsAt ? new Date(`${d.endsAt}T23:59:59Z`) : null, active: !!d.active };
   const a = d.id ? await db.announcement.update({ where: { id: d.id }, data }) : await db.announcement.create({ data });
   await audit(admin, { action: "CONTENT_ANNOUNCEMENT_SAVE", targetType: "Announcement", targetId: a.id, reason: "Contenu : annonce in-app" });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
   return { ok: true, message: "Annonce enregistrée." };
 }
 
@@ -167,7 +173,8 @@ export async function deleteAnnouncementAction(fd: FormData) {
   const aid = String(fd.get("id") ?? "");
   await db.announcement.deleteMany({ where: { id: aid } });
   await audit(admin, { action: "CONTENT_ANNOUNCEMENT_DELETE", targetType: "Announcement", targetId: aid, reason: "Contenu : annonce in-app" });
-  revalidatePath("/", "layout");
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/contenu");
 }
 
 export async function saveEmailTemplateAction(_prev: FormState, fd: FormData): Promise<FormState> {

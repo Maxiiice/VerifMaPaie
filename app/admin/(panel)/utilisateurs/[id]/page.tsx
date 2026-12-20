@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileText, Lock, ShieldCheck } from "lucide-react";
-import { ActionForm } from "@/components/admin/action-form";
+import { ActionForm } from "@/components/forms/action-form";
 import { AdminHeader, Stat } from "@/components/admin/stat";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
