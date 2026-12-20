@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { cn } from "cn";
 import { NAV_ITEMS } from "./nav-items";
 
@@ -9,14 +10,9 @@ function isActive(pathname: string, href: string, exact?: boolean) {
   return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Barre de navigation basse, zone du pouce (mobile). */
-export function BottomNav() {
-  const pathname = usePathname();
+function BottomNavView({ pathname }: { pathname: string }) {
   return (
-    <nav
-      aria-label="Navigation de l'application"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur-lg lg:hidden"
-    >
+    <nav aria-label="Navigation de l'application" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur-lg lg:hidden">
       <ul className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-1.5">
         {NAV_ITEMS.map(({ href, label, Icon, ...rest }) => {
           const active = isActive(pathname, href, "exact" in rest ? rest.exact : false);
@@ -45,8 +41,7 @@ export function BottomNav() {
   );
 }
 
-export function SideNav() {
-  const pathname = usePathname();
+function SideNavView({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Navigation de l'application" className="grid gap-1">
       {NAV_ITEMS.map(({ href, label, Icon, ...rest }) => {
@@ -64,5 +59,30 @@ export function SideNav() {
         );
       })}
     </nav>
+  );
+}
+
+function BottomNavLive() {
+  return <BottomNavView pathname={usePathname()} />;
+}
+
+function SideNavLive() {
+  return <SideNavView pathname={usePathname()} />;
+}
+
+/** Barre de navigation basse, zone du pouce (mobile). Le repli statique évite tout saut de mise en page. */
+export function BottomNav() {
+  return (
+    <Suspense fallback={<BottomNavView pathname="" />}>
+      <BottomNavLive />
+    </Suspense>
+  );
+}
+
+export function SideNav() {
+  return (
+    <Suspense fallback={<SideNavView pathname="" />}>
+      <SideNavLive />
+    </Suspense>
   );
 }

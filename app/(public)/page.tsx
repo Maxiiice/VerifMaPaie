@@ -40,7 +40,7 @@ export default function HomePage() {
   return (
     <>
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-10 pb-16 sm:px-6 md:pt-16 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
-        <div className="animate-rise space-y-7">
+        <div className="space-y-7">
           <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
             <span className="size-1.5 rounded-full bg-ok" aria-hidden /> Intérim · CDI · CDD · temps partiel · saisonnier · apprenti
           </p>
@@ -63,7 +63,7 @@ export default function HomePage() {
           </div>
           <p className="text-sm text-muted-foreground">Sans carte bancaire. Vos données restent les vôtres : export et suppression en un clic.</p>
         </div>
-        <AnnotatedPayslip />
+        <AnnotatedPayslip className="animate-rise" />
       </section>
 
       <section aria-labelledby="etapes" className="border-y bg-card/60">

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { io } from "next/cache";
 import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
@@ -22,6 +23,8 @@ export type CurrentUser = {
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Lecture de session = donnée de requête : jamais dans le shell prérendu
+  await io();
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;

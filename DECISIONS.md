@@ -59,3 +59,33 @@ Les limites connues sont regroupées à la fin.
   (`ok`, `gap`, `missing`, `unset`) contrastée AA en clair comme en sombre.
 - Mobile : barre de navigation basse, cibles de 48 px minimum, boutons `lg`/`xl` pour l'action principale.
 - `prefers-reduced-motion` coupe animations et View Transitions.
+
+## Phase 1 — Heures
+
+- **Un seul chemin d'écriture pour les pointages** (`/api/sync` + `lib/server/entries.ts`) : chrono,
+  saisie manuelle et file hors ligne envoient les mêmes opérations idempotentes (`clientId` UUID généré
+  côté client). En ligne : envoi direct (délai max 8 s) ; sinon : file IndexedDB, rejouée au retour du
+  réseau (événement `online`, Background Sync si le navigateur le supporte, ou ouverture de l'app).
+  On n'utilise pas les Server Actions pour le pointage : avec `experimental.useOffline`, Next met en
+  attente les actions hors ligne au lieu d'échouer, ce qui bloquerait l'interface.
+- **Règle anti-course** : une opération « chrono en cours » (`end = null`) n'efface jamais une fin déjà
+  enregistrée (cas d'un « début » rejoué après le « fin »).
+- **Temps de calcul en heure de Paris** (Intl, sans dépendance) ; stockage en UTC. Les postes de nuit
+  sont découpés à minuit ; la pause est répartie au prorata de chaque morceau.
+- **Heures supplémentaires chronologiques** : les minutes au-delà du seuil hebdomadaire sont affectées
+  au jour où elles sont effectuées. Une semaine à cheval sur deux mois répartit donc naturellement ses
+  HS entre les deux bulletins. (Certaines entreprises rattachent toute la semaine au mois de fin :
+  c'est une limite connue, signalée par l'explication du contrôle.)
+- **Seuils HS, tranches d'heures complémentaires et plage de nuit viennent du profil de paie** (saisis
+  par l'utilisateur). Sans seuil : aucune heure n'est classée en HS et le compteur l'indique.
+- **Majorations cumulables** : nuit, dimanche et férié sont des compteurs « dont », indépendants du
+  classement normal/HS. L'astreinte est comptée à part et n'entre pas dans le temps de travail effectif.
+- **Dimanches et jours fériés détectés automatiquement** (calcul de Pâques, calendrier Alsace-Moselle
+  en option par contrat), en plus du type choisi par l'utilisateur.
+- **Seuils d'alerte** (10 h/jour, 48 h/semaine, 11 h de repos) : valeurs par défaut du cahier des
+  charges, réglables par utilisateur ; appréciés tous contrats confondus. Le repos quotidien n'est
+  évalué qu'entre deux journées différentes (une pause déjeuner ne déclenche rien).
+- **Duplication de semaine** en heures locales (les changements d'heure sont respectés) ; refusée si
+  la semaine cible contient déjà des pointages. **Modèles** : les jours déjà pointés sont ignorés.
+- **Frais** : saisis en quantité (paniers, km) et valorisés avec les montants du profil de paie ;
+  « autre frais » en montant libre. Les frais passent par des Server Actions (pas hors ligne).
