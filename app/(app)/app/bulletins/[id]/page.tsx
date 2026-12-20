@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, Eye, FileText, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Download, Eye, FileText, Mail, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { CorrectionEditor } from "@/components/payslips/correction-editor";
 import { FindingsList, ScoreDial, type FindingView } from "@/components/payslips/findings";
@@ -63,6 +63,13 @@ export default async function PayslipPage({ params }: PageProps<"/app/bulletins/
                 <Eye aria-hidden /> Original
               </a>
             </Button>
+            {counts.MISMATCH + counts.MISSING > 0 && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/app/bulletins/${p.id}/reclamation`}>
+                  <Mail aria-hidden /> Réclamation
+                </Link>
+              </Button>
+            )}
             {check && (
               <Button asChild size="sm">
                 <a href={`/app/bulletins/${p.id}/rapport`} download>

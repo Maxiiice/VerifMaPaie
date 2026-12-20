@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { winAnsi } from "@/lib/pdf/win-ansi";
 
 /**
  * Génère un bulletin de paie FICTIF au format PDF (tests, seed, mode démo).
@@ -10,17 +11,6 @@ export type SampleRow = { label: string; base?: number; rate?: number; amount?: 
 const fr = (n: number | undefined, digits = 2) =>
   n == null ? "" : n.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 4) }).replace(/[\u202f\u00a0]/g, " ");
 
-/** pdf-lib (polices standard WinAnsi) ne connaît pas certains caractères typographiques. */
-const WIN_ANSI_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
-export const winAnsi = (s: string) =>
-  s
-    .replace(/[\u202f\u00a0]/g, " ")
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[−]/g, "-")
-    .replace(/→/g, "->")
-    .replace(/…/g, "...")
-    .replace(/[^\n\u0020-\u00ff]/gu, (c) => (WIN_ANSI_EXTRA.has(c) ? c : "?"));
 
 export async function samplePayslipPdf(opts: { title: string; period: string; employer: string; rows: SampleRow[]; totals: SampleRow[] }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();

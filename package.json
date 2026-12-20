@@ -17,6 +17,7 @@
     "db:check": "tsx scripts/db-check.ts",
     "admin:create": "tsx scripts/create-admin.ts",
     "reminders": "tsx scripts/send-reminders.ts",
+    "maintenance": "tsx scripts/maintenance.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

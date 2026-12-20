@@ -176,3 +176,33 @@ Les limites connues sont regroupées à la fin.
   manquants, préremplissage) ; e2e `tests/e2e/payslips.spec.ts` (dépôt d'un PDF avec une erreur
   volontaire → écarts → rapport PDF → profil prérempli). La chaîne OCR a été vérifiée à la main sur
   une page rendue (lecture correcte) mais n'est pas dans la CI (téléchargement du modèle).
+
+## Phase 4 — Bonus
+
+- **Simulateur brut ↔ net** : aucune formule parallèle, c'est le moteur de paie (`payFromGross`,
+  `grossFromNet` par dichotomie). Version publique (`/simulateur-brut-net`) : l'utilisateur saisit son
+  taux global de cotisations et son taux de PAS lus sur son bulletin, sans valeur proposée. Dans
+  l'application : les cotisations détaillées du profil du contrat choisi. Calcul côté client (module pur).
+- **Courrier de réclamation** : ne retient que les écarts **défavorables** au salarié (lignes attendues
+  manquantes ou sous-payées, cotisations ou PAS surfacturés, heures payées inférieures aux heures
+  pointées) et chiffre le manque à gagner brut (`claimItems`, testé). Les coordonnées saisies servent
+  uniquement à produire le PDF (POST, contrôle d'origine) et ne sont **jamais enregistrées**.
+- **Congés et RTT** : acquisition = jours par mois saisis dans le profil, pour chaque mois civil terminé
+  du contrat (aucune règle légale codée : ni 2,5 j, ni prorata) ; l'utilisateur note les jours pris et les
+  reports. Sans taux saisi, le compteur l'indique (« acquisition non paramétrée »).
+- **Historique** : heures travaillées sur 12 mois en histogramme SVG maison (une série, une teinte,
+  infobulle au survol et au clavier, vue tableau, largeur suivant le conteneur) ; bulletins en tableau
+  (brut payé, brut attendu recalculé, écart, score) plutôt qu'un graphique à deux échelles.
+- **Export du relevé d'heures** : CSV « à la française » (séparateur `;`, virgule décimale, BOM pour
+  Excel, cellules commençant par `= + - @` neutralisées) et PDF paysage (pdf-lib, polices standard),
+  détail des pointages et totaux par contrat.
+- **Rappels PWA** : Web Push (VAPID, `web-push`), abonnement par appareil (`/api/push`, contrôle
+  d'origine), heure de rappel par quart d'heure. `npm run reminders` est lancé toutes les 15 minutes
+  (cron PM2) et ne notifie que si rien n'a été pointé dans la journée (heure de Paris). Notification sans
+  donnée personnelle. Sans clés VAPID, la fonction s'affiche comme non configurée.
+- **Mode démo** (`/demo`) : un compte jetable `isDemo` est créé et connecté (5 par heure et par IP),
+  rempli de données **fictives** (`lib/server/sample-data.ts`, aussi utilisé par le seed) : contrat
+  d'intérim, profil d'exemple, deux mois de pointages à 40 h/semaine avec heures de nuit et paniers, et
+  un bulletin PDF généré dont les HS « 25 % » sont payées avec 10 % de majoration. Les taux d'exemple ne
+  vivent que dans ces données fictives, jamais dans la logique. Les démos sont supprimées après 24 h
+  (`npm run maintenance`, horaire, qui purge aussi les jetons et compteurs expirés).

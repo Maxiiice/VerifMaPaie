@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { Announcements } from "@/components/app/announcements";
 import { BottomNav, SideNav } from "@/components/app/bottom-nav";
+import { DemoBanner } from "@/components/app/demo-banner";
 import { OfflineBanner } from "@/components/app/offline-banner";
 import { PageTransition } from "@/components/app/page-transition";
 import { SwRegister } from "@/components/app/sw-register";
@@ -35,6 +36,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         </header>
         <OfflineBanner />
         <main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-5 pb-32 sm:px-6 lg:pt-10 lg:pb-16">
+          <Suspense fallback={null}>
+            <DemoBanner />
+          </Suspense>
           <Suspense fallback={null}>
             <Announcements />
           </Suspense>

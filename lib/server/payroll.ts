@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { computePayroll, type PayrollResult } from "@/lib/payroll/engine";
+import { computePayroll, type PayrollInput, type PayrollResult } from "@/lib/payroll/engine";
 import { readProfileParams } from "@/lib/payroll/profile-schema";
 import { aggregate, loadRangeForMonth, summarizeDays } from "@/lib/time/compute";
 import { addDays, fromParisLocal, monthRange } from "@/lib/time/tz";
@@ -11,6 +11,8 @@ export type ExpectedPayslip = {
   contract: Contract;
   profile: PayProfile | null;
   result: PayrollResult;
+  /** Entrées du calcul (compteurs, frais…), pour recalculer une variante */
+  input: PayrollInput;
   year: number;
   month: number;
 };
@@ -71,7 +73,7 @@ export async function expectedForContract(contract: Contract & { profiles: PayPr
     }
   }
 
-  const result = computePayroll({
+  const input: PayrollInput = {
     contractType: contract.type,
     params,
     counters: aggregate(days, rules, from, to),
@@ -82,8 +84,8 @@ export async function expectedForContract(contract: Contract & { profiles: PayPr
     },
     endsInPeriod,
     previousEndOfContractBase,
-  });
-  return { contract, profile, result, year, month };
+  };
+  return { contract, profile, result: computePayroll(input), input, year, month };
 }
 
 export async function expectedForMonth(userId: string, year: number, month: number): Promise<ExpectedPayslip[]> {

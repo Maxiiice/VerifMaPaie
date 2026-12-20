@@ -204,3 +204,21 @@ describe("mois sans pointage", () => {
     expect(r.findings.some((f) => f.status === "MISMATCH" || f.status === "MISSING")).toBe(false);
   });
 });
+
+import { claimItems } from "@/lib/payslip/claim";
+
+describe("courrier de réclamation", () => {
+  it("ne retient que les écarts défavorables et chiffre le manque à gagner", () => {
+    const r = claimItems([
+      { code: "EXPECTED:BASE_HOURS", status: "MISMATCH", label: "Heures normales", expected: 100, actual: 95, explanation: "" },
+      { code: "EXPECTED:IFM", status: "MISSING", label: "IFM", expected: 10, actual: null, explanation: "" },
+      { code: "EXPECTED:CONTRIB:ss", status: "MISMATCH", label: "SS", expected: 6.9, actual: 7.4, explanation: "" },
+      { code: "EXPECTED:OVERTIME_T1", status: "MISMATCH", label: "HS", expected: 50, actual: 60, explanation: "" },
+      { code: "HOURS", status: "MISMATCH", label: "Heures", expected: 10, actual: 8, explanation: "" },
+      { code: "ARITH:0", status: "MISMATCH", label: "Calcul", expected: 1, actual: 2, explanation: "" },
+      { code: "EXPECTED:ICCP", status: "OK", label: "ICCP", expected: 5, actual: 5, explanation: "" },
+    ]);
+    expect(r.items.map((i) => i.label)).toEqual(["Heures normales", "IFM", "SS", "Heures"]);
+    expect(r.total).toBe(15.5);
+  });
+});

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Calculator, FolderKanban } from "lucide-react";
+import { ArrowRight, BarChart3, Bell, Calculator, FolderKanban, Palmtree, Scale } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { requireUser } from "@/lib/server/dal";
 
@@ -8,6 +8,10 @@ export const metadata = { title: "Plus" };
 const ITEMS = [
   { href: "/app/paie", label: "Paie attendue", text: "Votre bulletin recalculé depuis vos heures et vos taux.", Icon: Calculator },
   { href: "/app/contrats", label: "Contrats et profils de paie", text: "Employeurs, missions, taux versionnés.", Icon: FolderKanban },
+  { href: "/app/historique", label: "Historique", text: "Heures et bulletins sur 12 mois.", Icon: BarChart3 },
+  { href: "/app/simulateur", label: "Simulateur brut ↔ net", text: "Avec les cotisations de votre profil.", Icon: Scale },
+  { href: "/app/conges", label: "Congés et RTT", text: "Jours acquis, pris et restants.", Icon: Palmtree },
+  { href: "/app/rappels", label: "Rappels", text: "Une notification si vous oubliez de pointer.", Icon: Bell },
 ];
 
 export default async function MorePage() {

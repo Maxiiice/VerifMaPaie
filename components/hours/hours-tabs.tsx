@@ -9,6 +9,7 @@ const TABS = [
   { href: "/app/heures/nouveau", label: "Saisie" },
   { href: "/app/heures/frais", label: "Frais" },
   { href: "/app/heures/modeles", label: "Modèles" },
+  { href: "/app/heures/export", label: "Export" },
 ];
 
 export function HoursTabs() {

@@ -1,0 +1,64 @@
+/**
+ * Envoi des rappels de pointage (Web Push). À lancer toutes les 15 minutes (cron PM2, voir DEPLOY.md).
+ * Un utilisateur est notifié si son heure de rappel tombe dans le quart d'heure courant (heure de Paris)
+ * et qu'il n'a encore rien pointé aujourd'hui. Aucune donnée personnelle dans la notification.
+ */
+import "dotenv/config";
+import webpush from "web-push";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaClient } from "../lib/generated/prisma/client";
+
+const db = new PrismaClient({ adapter: new PrismaMariaDb(process.env.DATABASE_URL!) });
+
+function parisNow(d = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  const slot = `${parts.hour}:${String(Math.floor(Number(parts.minute) / 15) * 15).padStart(2, "0")}`;
+  return { slot, day: `${parts.year}-${parts.month}-${parts.day}` };
+}
+
+async function main() {
+  const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    console.log("VAPID non configuré : aucun rappel envoyé.");
+    return;
+  }
+  webpush.setVapidDetails(VAPID_SUBJECT || "mailto:contact@example.org", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  const { slot, day } = parisNow();
+  // Début de la journée à Paris, approché par la veille 22:00 UTC puis filtré par date locale
+  const since = new Date(`${day}T00:00:00Z`);
+  since.setUTCHours(since.getUTCHours() - 2);
+  const users = await db.user.findMany({
+    where: { reminderTime: slot, status: "ACTIVE", isDemo: false, pushSubscriptions: { some: {} } },
+    select: { id: true, pushSubscriptions: true, entries: { where: { start: { gte: since } }, select: { start: true }, take: 50 } },
+  });
+  let sent = 0;
+  for (const u of users) {
+    const today = u.entries.some((e) => parisNow(e.start).day === day);
+    if (today) continue;
+    for (const s of u.pushSubscriptions) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify({ title: "VérifMaPaie", body: "Vous n'avez rien pointé aujourd'hui. Un instant pour noter vos heures ?", url: "/app" }),
+          { TTL: 3600 },
+        );
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await db.pushSubscription.delete({ where: { id: s.id } }).catch(() => {});
+      }
+    }
+  }
+  console.log(`[${new Date().toISOString()}] créneau ${slot} : ${users.length} utilisateur(s), ${sent} notification(s).`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => db.$disconnect());

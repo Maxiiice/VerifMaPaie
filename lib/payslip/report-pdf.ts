@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { FindingStatus } from "./check";
 import { groupOf } from "./check";
-import { winAnsi } from "./sample-pdf";
+import { winAnsi } from "@/lib/pdf/win-ansi";
 
 /** Rapport de contrôle d'un bulletin, en PDF (A4), généré côté serveur avec pdf-lib. */
 

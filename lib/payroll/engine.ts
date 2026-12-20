@@ -389,27 +389,30 @@ export function combine(results: PayrollResult[]) {
   };
 }
 
+const NO_TIME: PeriodCounters = { workedMinutes: 0, normalMinutes: 0, overtime: [], complementary: [], nightMinutes: 0, sundayMinutes: 0, holidayMinutes: 0, onCallMinutes: 0, daysWorked: 0, overtimeUnconfigured: false };
+
+/** Paie d'un salaire mensuel brut donné, avec les cotisations et le taux de PAS du profil (simulateur). */
+export function payFromGross(gross: number, p: ProfileParams): PayrollResult {
+  return computePayroll({
+    contractType: "CDI",
+    params: { ...p, monthlySalary: round2(gross), monthlyHours: null, hourlyRate: null, bonuses: [], ifmPercent: null, iccpPercent: null, precarityPercent: null },
+    counters: NO_TIME,
+    expenses: { meals: 0, km: 0, otherAmount: 0 },
+    endsInPeriod: false,
+  });
+}
+
 /**
  * Inversion net → brut pour le simulateur : le net avant PAS est linéaire par morceaux en fonction
  * du brut (plafond) ; on résout par dichotomie avec les cotisations saisies.
  */
 export function grossFromNet(targetNetBeforeTax: number, p: ProfileParams): number | null {
   if (!p.contributions.length) return null;
-  const netOf = (gross: number) => {
-    const r = computePayroll({
-      contractType: "CDI",
-      params: { ...p, monthlySalary: gross, monthlyHours: null, hourlyRate: null, bonuses: [], ifmPercent: null, iccpPercent: null, precarityPercent: null },
-      counters: { workedMinutes: 0, normalMinutes: 0, overtime: [], complementary: [], nightMinutes: 0, sundayMinutes: 0, holidayMinutes: 0, onCallMinutes: 0, daysWorked: 0, overtimeUnconfigured: false },
-      expenses: { meals: 0, km: 0, otherAmount: 0 },
-      endsInPeriod: false,
-    });
-    return r.netBeforeTax;
-  };
   let lo = 0;
   let hi = Math.max(1, targetNetBeforeTax * 3);
   for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
-    if (netOf(mid) < targetNetBeforeTax) lo = mid;
+    if (payFromGross(mid, p).netBeforeTax < targetNetBeforeTax) lo = mid;
     else hi = mid;
   }
   return round2(hi);
