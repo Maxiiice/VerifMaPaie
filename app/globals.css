@@ -1,0 +1,310 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * VérifMaPaie — design tokens
+ * Direction artistique « le bulletin annoté » : encre bleu-noir sur papier chaud,
+ * surligneur fluo pour ce qui compte, tampons pour les verdicts.
+ * Toutes les couleurs sont en OKLCH ; les paires texte/fond respectent le contraste AA.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
+  --font-heading: var(--font-display-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-figures), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Palette de marque */
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-marker: var(--marker);
+  --color-marker-ink: var(--marker-ink);
+
+  /* Statuts de contrôle */
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-gap: var(--gap);
+  --color-gap-soft: var(--gap-soft);
+  --color-missing: var(--missing);
+  --color-missing-soft: var(--missing-soft);
+  --color-unset: var(--unset);
+  --color-unset-soft: var(--unset-soft);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.75);
+  --radius-4xl: calc(var(--radius) * 3.5);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-shimmer: shimmer 1.6s var(--ease-out-soft) infinite;
+  --animate-rise: rise 0.5s var(--ease-out-soft) both;
+  --animate-stamp: stamp 0.55s var(--ease-spring) both;
+
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes stamp {
+    0% { opacity: 0; transform: scale(1.6) rotate(-14deg); }
+    60% { opacity: 1; transform: scale(0.94) rotate(-8deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-8deg); }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.875rem;
+
+  --paper: oklch(0.982 0.009 85);
+  --ink: oklch(0.235 0.04 264);
+  --marker: oklch(0.925 0.17 112);
+  --marker-ink: oklch(0.235 0.04 264);
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: oklch(0.995 0.004 85);
+  --card-foreground: var(--ink);
+  --popover: oklch(0.995 0.004 85);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: oklch(0.985 0.008 85);
+  --secondary: oklch(0.948 0.013 85);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.955 0.012 85);
+  --muted-foreground: oklch(0.47 0.03 264);
+  --accent: oklch(0.94 0.02 264);
+  --accent-foreground: var(--ink);
+  --destructive: oklch(0.53 0.2 27);
+  --border: oklch(0.885 0.014 85);
+  --input: oklch(0.86 0.016 85);
+  --ring: oklch(0.5 0.13 264);
+
+  --ok: oklch(0.47 0.11 158);
+  --ok-soft: oklch(0.94 0.045 158);
+  --gap: oklch(0.52 0.2 27);
+  --gap-soft: oklch(0.945 0.035 27);
+  --missing: oklch(0.5 0.12 62);
+  --missing-soft: oklch(0.95 0.05 80);
+  --unset: oklch(0.5 0.025 264);
+  --unset-soft: oklch(0.94 0.01 264);
+
+  --chart-1: oklch(0.42 0.09 264);
+  --chart-2: oklch(0.62 0.15 112);
+  --chart-3: oklch(0.6 0.13 40);
+  --chart-4: oklch(0.55 0.1 200);
+  --chart-5: oklch(0.7 0.08 300);
+
+  --grain-opacity: 0.035;
+  --shadow-card: 0 1px 0 oklch(0.235 0.04 264 / 0.04), 0 8px 24px -12px oklch(0.235 0.04 264 / 0.18);
+  --shadow-float: 0 18px 40px -16px oklch(0.235 0.04 264 / 0.35);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: oklch(0.955 0.012 85);
+  --ink: oklch(0.175 0.028 264);
+  --marker: oklch(0.9 0.17 112);
+  --marker-ink: oklch(0.2 0.04 264);
+
+  --background: oklch(0.175 0.028 264);
+  --foreground: oklch(0.95 0.012 85);
+  --card: oklch(0.215 0.032 264);
+  --card-foreground: oklch(0.95 0.012 85);
+  --popover: oklch(0.235 0.034 264);
+  --popover-foreground: oklch(0.95 0.012 85);
+  --primary: var(--marker);
+  --primary-foreground: var(--marker-ink);
+  --secondary: oklch(0.27 0.034 264);
+  --secondary-foreground: oklch(0.95 0.012 85);
+  --muted: oklch(0.25 0.03 264);
+  --muted-foreground: oklch(0.76 0.025 264);
+  --accent: oklch(0.3 0.04 264);
+  --accent-foreground: oklch(0.95 0.012 85);
+  --destructive: oklch(0.72 0.17 27);
+  --border: oklch(0.33 0.03 264);
+  --input: oklch(0.37 0.03 264);
+  --ring: oklch(0.85 0.15 112);
+
+  --ok: oklch(0.8 0.13 158);
+  --ok-soft: oklch(0.3 0.05 158);
+  --gap: oklch(0.74 0.16 27);
+  --gap-soft: oklch(0.31 0.06 27);
+  --missing: oklch(0.82 0.13 75);
+  --missing-soft: oklch(0.32 0.05 75);
+  --unset: oklch(0.75 0.02 264);
+  --unset-soft: oklch(0.28 0.02 264);
+
+  --chart-1: oklch(0.88 0.16 112);
+  --chart-2: oklch(0.72 0.1 264);
+  --chart-3: oklch(0.74 0.13 40);
+  --chart-4: oklch(0.75 0.1 200);
+  --chart-5: oklch(0.78 0.08 300);
+
+  --grain-opacity: 0.05;
+  --shadow-card: 0 1px 0 oklch(0 0 0 / 0.2), 0 10px 30px -14px oklch(0 0 0 / 0.6);
+  --shadow-float: 0 20px 44px -16px oklch(0 0 0 / 0.7);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 50;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--marker);
+    color: var(--marker-ink);
+  }
+}
+
+@layer utilities {
+  /* Chiffres alignés pour tous les montants */
+  .figures {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: -0.01em;
+  }
+  /* Le trait de surligneur, motif signature */
+  .marker {
+    background-image: linear-gradient(
+      100deg,
+      transparent 0.2em,
+      color-mix(in oklch, var(--marker) 85%, transparent) 0.3em,
+      var(--marker) 92%,
+      transparent 98%
+    );
+    background-size: 100% 0.62em;
+    background-position: 0 88%;
+    background-repeat: no-repeat;
+    padding-inline: 0.08em;
+    color: inherit;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  [data-theme="dark"] .marker {
+    color: var(--foreground);
+    background-size: 100% 0.3em;
+    background-position: 0 100%;
+  }
+  /* Texture papier très légère */
+  .paper-grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .paper-grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  /* Bord perforé, façon souche de bulletin */
+  .perforated {
+    --hole: 6px;
+    mask:
+      radial-gradient(circle var(--hole) at var(--hole) 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--hole) at calc(100% - var(--hole)) 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-float { box-shadow: var(--shadow-float); }
+  .skeleton-shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--muted) 0%,
+      color-mix(in oklch, var(--muted), var(--foreground) 6%) 50%,
+      var(--muted) 100%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .touch-target { min-height: 48px; min-width: 48px; }
+}
+
+/* Transitions de page (React <ViewTransition>) */
+::view-transition-old(.page-out) {
+  animation: 160ms var(--ease-out-soft) both vt-fade-out;
+}
+::view-transition-new(.page-in) {
+  animation: 320ms var(--ease-out-soft) both vt-rise-in;
+}
+@keyframes vt-fade-out {
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes vt-rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

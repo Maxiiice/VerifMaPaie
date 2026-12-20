@@ -1,0 +1,515 @@
+// VérifMaPaie — schéma de données
+// Règle clé : aucun taux légal n'est stocké en dur. Les paramètres de paie
+// vivent dans PayProfile.params (JSON validé par Zod, cf. lib/payroll/profile-schema.ts).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  USER
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ContractType {
+  INTERIM
+  CDI
+  CDD
+  TEMPS_PARTIEL
+  SAISONNIER
+  APPRENTI
+}
+
+enum ContractStatus {
+  PLANNED
+  ACTIVE
+  ENDED
+}
+
+enum HolidayRegion {
+  STANDARD
+  ALSACE_MOSELLE
+}
+
+enum EntryKind {
+  NORMAL
+  NIGHT
+  SUNDAY
+  HOLIDAY
+  ON_CALL
+}
+
+enum EntrySource {
+  TIMER
+  MANUAL
+  TEMPLATE
+  DUPLICATE
+  OFFLINE_SYNC
+  SEED
+}
+
+enum ExpenseKind {
+  MEAL
+  KM
+  OTHER
+}
+
+enum ProfileSource {
+  MANUAL
+  PAYSLIP
+}
+
+enum ParseStatus {
+  PENDING
+  PARSED
+  NEEDS_REVIEW
+  FAILED
+}
+
+enum ParseMethod {
+  PDF_TEXT
+  OCR
+  MANUAL
+}
+
+enum FindingStatus {
+  OK
+  MISMATCH
+  MISSING
+  UNCONFIGURED
+}
+
+enum LeaveKind {
+  CP
+  RTT
+}
+
+enum PageKind {
+  SEO
+  BLOG
+  LEGAL
+}
+
+enum AnnouncementLevel {
+  INFO
+  SUCCESS
+  WARNING
+}
+
+enum LogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique @db.VarChar(191)
+  name             String?    @db.VarChar(120)
+  passwordHash     String     @db.VarChar(100)
+  role             Role       @default(USER)
+  status           UserStatus @default(ACTIVE)
+  sessionVersion   Int        @default(1)
+  totpSecretEnc    String?    @db.VarChar(255)
+  totpEnabled      Boolean    @default(false)
+  isDemo           Boolean    @default(false)
+  onboardedAt      DateTime?
+  /// Tolérance des contrôles de bulletin, en centimes (réglable par l'utilisateur)
+  toleranceCents   Int        @default(5)
+  /// Seuils d'alerte de temps de travail (réglables, valeurs par défaut dans lib/time/limits.ts)
+  alertSettings    Json?
+  reminderTime     String?    @db.VarChar(5)
+  lastSeenAt       DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  contracts         Contract[]
+  entries           TimeEntry[]
+  expenses          Expense[]
+  templates         ShiftTemplate[]
+  payslips          Payslip[]
+  leaves            LeaveEntry[]
+  activity          ActivityDay[]
+  pushSubscriptions PushSubscription[]
+  resetTokens       PasswordResetToken[]
+  auditAsActor      AuditLog[]           @relation("AuditActor")
+
+  @@index([role])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Contract {
+  id             String         @id @default(cuid())
+  userId         String
+  type           ContractType
+  label          String         @db.VarChar(120)
+  employerName   String         @db.VarChar(160)
+  clientCompany  String?        @db.VarChar(160)
+  startDate      DateTime       @db.Date
+  endDate        DateTime?      @db.Date
+  weeklyHours    Decimal        @db.Decimal(5, 2)
+  status         ContractStatus @default(ACTIVE)
+  holidayRegion  HolidayRegion  @default(STANDARD)
+  color          String         @default("ink") @db.VarChar(20)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profiles  PayProfile[]
+  missions  Mission[]
+  entries   TimeEntry[]
+  expenses  Expense[]
+  templates ShiftTemplate[]
+  payslips  Payslip[]
+  leaves    LeaveEntry[]
+
+  @@index([userId])
+}
+
+/// Profil de paie versionné par date d'effet. Les paramètres sont saisis par l'utilisateur.
+model PayProfile {
+  id               String        @id @default(cuid())
+  contractId       String
+  effectiveFrom    DateTime      @db.Date
+  source           ProfileSource @default(MANUAL)
+  sourcePayslipId  String?
+  validatedAt      DateTime?
+  params           Json
+  createdAt        DateTime      @default(now())
+  contract         Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, effectiveFrom])
+}
+
+model Mission {
+  id            String    @id @default(cuid())
+  contractId    String
+  label         String    @db.VarChar(160)
+  clientCompany String?   @db.VarChar(160)
+  location      String?   @db.VarChar(200)
+  startDate     DateTime  @db.Date
+  endDate       DateTime? @db.Date
+  note          String?   @db.Text
+  createdAt     DateTime  @default(now())
+  contract      Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  entries       TimeEntry[]
+
+  @@index([contractId])
+}
+
+model TimeEntry {
+  id           String      @id @default(cuid())
+  /// Identifiant généré côté client : rend la synchro hors ligne idempotente
+  clientId     String      @unique @db.VarChar(64)
+  userId       String
+  contractId   String
+  missionId    String?
+  start        DateTime
+  end          DateTime?
+  breakMinutes Int         @default(0)
+  kind         EntryKind   @default(NORMAL)
+  note         String?     @db.VarChar(500)
+  source       EntrySource @default(MANUAL)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  mission  Mission? @relation(fields: [missionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, start])
+  @@index([contractId, start])
+}
+
+model Expense {
+  id         String      @id @default(cuid())
+  clientId   String      @unique @db.VarChar(64)
+  userId     String
+  contractId String
+  date       DateTime    @db.Date
+  kind       ExpenseKind
+  quantity   Decimal     @db.Decimal(10, 2)
+  /// Montant saisi manuellement (OTHER) ; MEAL/KM sont valorisés via le profil de paie
+  amount     Decimal?    @db.Decimal(10, 2)
+  note       String?     @db.VarChar(300)
+  createdAt  DateTime    @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model ShiftTemplate {
+  id           String    @id @default(cuid())
+  userId       String
+  contractId   String
+  name         String    @db.VarChar(80)
+  /// Jours ISO (1 = lundi … 7 = dimanche)
+  weekdays     Json
+  startTime    String    @db.VarChar(5)
+  endTime      String    @db.VarChar(5)
+  breakMinutes Int       @default(0)
+  kind         EntryKind @default(NORMAL)
+  createdAt    DateTime  @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Payslip {
+  id               String       @id @default(cuid())
+  userId           String
+  contractId       String?
+  periodMonth      DateTime     @db.Date
+  fileKey          String       @db.VarChar(120)
+  fileName         String       @db.VarChar(200)
+  mimeType         String       @db.VarChar(80)
+  fileSize         Int
+  /// Texte extrait, chiffré AES-256-GCM (base64)
+  textEnc          String?      @db.MediumText
+  parseStatus      ParseStatus  @default(PENDING)
+  parseMethod      ParseMethod?
+  parseError       String?      @db.VarChar(500)
+  grossAmount      Decimal?     @db.Decimal(10, 2)
+  netBeforeTax     Decimal?     @db.Decimal(10, 2)
+  withholding      Decimal?     @db.Decimal(10, 2)
+  netPaid          Decimal?     @db.Decimal(10, 2)
+  hoursPaid        Decimal?     @db.Decimal(7, 2)
+  reviewedAt       DateTime?
+  createdAt        DateTime     @default(now())
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract Contract?       @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  lines    PayslipLine[]
+  checks   PayslipCheck[]
+
+  @@index([userId, periodMonth])
+  @@index([parseStatus])
+}
+
+model PayslipLine {
+  id             String   @id @default(cuid())
+  payslipId      String
+  position       Int
+  rawLabel       String   @db.VarChar(255)
+  code           String?  @db.VarChar(60)
+  base           Decimal? @db.Decimal(12, 4)
+  rate           Decimal? @db.Decimal(12, 6)
+  amount         Decimal? @db.Decimal(12, 2)
+  employerRate   Decimal? @db.Decimal(12, 6)
+  employerAmount Decimal? @db.Decimal(12, 2)
+  payslip        Payslip  @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+
+  @@index([payslipId])
+  @@index([code])
+}
+
+model PayslipCheck {
+  id         String           @id @default(cuid())
+  payslipId  String
+  score      Int
+  toleranceCents Int
+  summary    String           @db.VarChar(500)
+  createdAt  DateTime         @default(now())
+  payslip    Payslip          @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  findings   CheckFinding[]
+
+  @@index([payslipId])
+  @@index([createdAt])
+}
+
+model CheckFinding {
+  id          String        @id @default(cuid())
+  checkId     String
+  code        String        @db.VarChar(60)
+  status      FindingStatus
+  label       String        @db.VarChar(255)
+  expected    Decimal?      @db.Decimal(12, 2)
+  actual      Decimal?      @db.Decimal(12, 2)
+  explanation String        @db.VarChar(600)
+  check       PayslipCheck  @relation(fields: [checkId], references: [id], onDelete: Cascade)
+
+  @@index([checkId])
+  @@index([code, status])
+}
+
+/// Dictionnaire de synonymes : libellé de bulletin → code canonique. Éditable depuis /admin.
+model SynonymEntry {
+  id        String   @id @default(cuid())
+  pattern   String   @db.VarChar(191)
+  code      String   @db.VarChar(60)
+  isRegex   Boolean  @default(false)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pattern, code])
+  @@index([code])
+}
+
+/// File des libellés non reconnus (sans donnée personnelle : libellé normalisé uniquement)
+model UnrecognizedLabel {
+  id         String   @id @default(cuid())
+  label      String   @unique @db.VarChar(191)
+  occurrences Int     @default(1)
+  resolved   Boolean  @default(false)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+}
+
+model LeaveEntry {
+  id         String    @id @default(cuid())
+  userId     String
+  contractId String
+  kind       LeaveKind
+  date       DateTime  @db.Date
+  /// Jours : positif = acquis, négatif = pris
+  days       Decimal   @db.Decimal(5, 2)
+  note       String?   @db.VarChar(200)
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract   Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model ActivityDay {
+  userId String
+  day    DateTime @db.Date
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique @db.VarChar(512)
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Journal d'audit : en écriture seule (triggers MySQL bloquant UPDATE/DELETE, cf. migration)
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  actorEmail   String   @db.VarChar(191)
+  action       String   @db.VarChar(60)
+  targetType   String   @db.VarChar(40)
+  targetId     String?  @db.VarChar(64)
+  targetUserId String?  @db.VarChar(64)
+  reason       String   @db.VarChar(500)
+  ip           String?  @db.VarChar(64)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  actor        User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetUserId])
+  @@index([actorId])
+}
+
+model Page {
+  id          String    @id @default(cuid())
+  slug        String    @unique @db.VarChar(160)
+  kind        PageKind  @default(SEO)
+  title       String    @db.VarChar(200)
+  description String    @db.VarChar(320)
+  body        String    @db.MediumText
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model FaqItem {
+  id        String   @id @default(cuid())
+  question  String   @db.VarChar(300)
+  answer    String   @db.Text
+  position  Int      @default(0)
+  published Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+model Announcement {
+  id        String            @id @default(cuid())
+  title     String            @db.VarChar(160)
+  body      String            @db.VarChar(600)
+  level     AnnouncementLevel @default(INFO)
+  startsAt  DateTime          @default(now())
+  endsAt    DateTime?
+  active    Boolean           @default(true)
+  createdAt DateTime          @default(now())
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique @db.VarChar(60)
+  subject   String   @db.VarChar(200)
+  body      String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model ErrorLog {
+  id        String   @id @default(cuid())
+  level     LogLevel @default(ERROR)
+  message   String   @db.VarChar(1000)
+  stack     String?  @db.Text
+  path      String?  @db.VarChar(300)
+  digest    String?  @db.VarChar(64)
+  userId    String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([level])
+}
+
+model FeatureFlag {
+  key         String   @id @db.VarChar(60)
+  enabled     Boolean  @default(false)
+  description String   @db.VarChar(300)
+  updatedAt   DateTime @updatedAt
+}
+
+model SiteSetting {
+  key       String   @id @db.VarChar(60)
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model RateLimit {
+  key     String   @id @db.VarChar(191)
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}

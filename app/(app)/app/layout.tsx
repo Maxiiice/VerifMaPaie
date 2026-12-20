@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Logo, LogoMark } from "@/components/brand/logo";
+import { Announcements } from "@/components/app/announcements";
+import { BottomNav, SideNav } from "@/components/app/bottom-nav";
+import { OfflineBanner } from "@/components/app/offline-banner";
+import { PageTransition } from "@/components/app/page-transition";
+import { SwRegister } from "@/components/app/sw-register";
+import { UserChip } from "@/components/app/user-chip";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+
+export default function AppLayout({ children }: LayoutProps<"/app">) {
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-card/50 px-4 py-6 lg:flex">
+        <Link href="/app" aria-label="Accueil de l'application" className="px-2">
+          <Logo />
+        </Link>
+        <SideNav />
+        <div className="mt-auto space-y-4">
+          <Suspense fallback={<div className="h-14" />}>
+            <UserChip />
+          </Suspense>
+          <ThemeToggle />
+        </div>
+      </aside>
+      <div className="min-w-0">
+        <header className="pt-safe sticky top-0 z-30 flex items-center justify-between border-b bg-background/85 px-4 py-2.5 backdrop-blur-lg lg:hidden">
+          <Link href="/app" aria-label="Accueil de l'application">
+            <LogoMark className="size-8" />
+          </Link>
+          <Suspense fallback={<div className="h-9" />}>
+            <UserChip compact />
+          </Suspense>
+        </header>
+        <OfflineBanner />
+        <main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-5 pb-32 sm:px-6 lg:pt-10 lg:pb-16">
+          <Suspense fallback={null}>
+            <Announcements />
+          </Suspense>
+          <PageTransition>{children}</PageTransition>
+        </main>
+      </div>
+      <BottomNav />
+      <SwRegister />
+    </div>
+  );
+}
