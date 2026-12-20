@@ -54,7 +54,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   await sendTemplatedEmail("welcome", email, { name: name || "", appUrl: SITE.url }).catch(() => undefined);
 
   try {
-    await signIn("credentials", { email, password, redirectTo: "/app/bienvenue" });
+    await signIn("credentials", { email, password, redirectTo: "/app" });
   } catch (err) {
     if (err instanceof AuthError) redirect("/connexion");
     throw err;

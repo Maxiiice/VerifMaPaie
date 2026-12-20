@@ -89,3 +89,34 @@ Les limites connues sont regroupées à la fin.
   la semaine cible contient déjà des pointages. **Modèles** : les jours déjà pointés sont ignorés.
 - **Frais** : saisis en quantité (paniers, km) et valorisés avec les montants du profil de paie ;
   « autre frais » en montant libre. Les frais passent par des Server Actions (pas hors ligne).
+
+## Phase 2 — Moteur de paie (`lib/payroll/`)
+
+- **Pur et déterministe** : `computePayroll(input)` ne lit ni base ni horloge ; il reçoit les compteurs
+  d'heures, le profil, les frais et l'indication « fin de contrat dans la période ». Couvert par
+  `tests/unit/payroll-engine.test.ts` (HS, intérim, CDD, temps partiel, mois à cheval, multi-contrats,
+  paramètres manquants, cotisations plafonnées, PAS, simulateur).
+- **Arrondi au centime ligne par ligne** (demi vers le haut, corrigé des erreurs binaires), comme un
+  bulletin ; les taux dérivés (taux horaire majoré) sont arrondis à 4 décimales.
+- **Rien n'est deviné** : un taux absent donne une ligne `UNCONFIGURED` (montant `null`), le brut est
+  alors marqué « incomplet » et le net payé n'est pas affiché si le taux de PAS manque.
+- **Lignes attendues selon le contrat** : l'IFM est attendue pour l'intérim et la précarité pour le CDD
+  (signalées « non paramétrées » si le taux manque). Pour les autres contrats, elles n'apparaissent que
+  si l'utilisateur saisit un taux (ex. saisonnier ou CDD d'usage : à lui de juger).
+- **Indemnités de fin de contrat** : versement « chaque mois » ou « à la fin » (réglage du profil,
+  « à la fin » par défaut). Dans le second cas, l'assiette cumule les rémunérations des mois
+  précédents, recalculées depuis les pointages (`lib/server/payroll.ts`). L'ICCP porte sur
+  rémunération + IFM + précarité.
+- **Majorations nuit/dimanche/férié** : seule la majoration est ajoutée (les heures elles-mêmes sont
+  déjà dans les heures normales ou supplémentaires).
+- **Cotisations** : 4 types d'assiette (brut, plafonné, au-delà du plafond, % du brut) ; le plafond
+  et les pourcentages sont saisis. Une cotisation « non déductible » est réintégrée au net imposable.
+  Seule la part salariale entre dans le net ; la part patronale est affichée à titre indicatif.
+- **Mensualisés** : si un salaire mensuel est saisi, il remplace les heures normales ; le taux des HS
+  est alors déduit de salaire ÷ heures mensuelles (sauf taux horaire saisi explicitement).
+- **Multi-contrats** : un calcul par contrat (chaque employeur émet son bulletin) ; `combine()` donne
+  les totaux. Le plafond n'est pas proratisé entre employeurs (limite connue).
+- **Versions de profil** : une version par date d'effet (`@@unique(contractId, effectiveFrom)`) ; le mois
+  utilise la version en vigueur au dernier jour du mois. `diffParams` liste les taux modifiés entre
+  deux versions (alerte affichée dans l'éditeur).
+- **Simulateur net → brut** : inversion par dichotomie du moteur lui-même (aucune formule parallèle).
