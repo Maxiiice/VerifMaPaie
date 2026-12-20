@@ -9,10 +9,12 @@ import { rateLimit } from "@/lib/server/rate-limit";
 import { clientIp } from "@/lib/server/request";
 import { purgeExpiredDemos } from "@/lib/server/demo";
 import { createSampleData } from "@/lib/server/sample-data";
+import { flag } from "@/lib/server/settings";
 import type { FormState } from "@/lib/validation/auth";
 
 /** Crée un compte de démonstration jetable (données fictives, supprimé sous 24 h) et s'y connecte. */
 export async function startDemoAction(): Promise<FormState> {
+  if (!(await flag("demo"))) return { error: "Le mode démo est momentanément désactivé." };
   const ip = await clientIp();
   const limit = await rateLimit(`demo:${ip}`, 5, 60 * 60);
   if (!limit.ok) return { error: "Trop de démos lancées depuis cette connexion. Réessayez dans une heure." };

@@ -1,3 +1,4 @@
+import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { getMaintenance } from "@/lib/server/settings";
 
@@ -30,6 +31,13 @@ export async function proxy(req: NextRequest) {
   }
   if (!hasSession && isAdmin && pathname !== "/admin/connexion") {
     return NextResponse.redirect(new URL("/admin/connexion", req.url));
+  }
+  if (hasSession && isAdmin && pathname !== "/admin/connexion") {
+    // Défense en profondeur : un jeton non administrateur reçoit un vrai 403 avant tout rendu.
+    const secure = req.cookies.has(SESSION_COOKIES[1]);
+    const token = await getToken({ req, secret: process.env.AUTH_SECRET!, secureCookie: secure, salt: secure ? SESSION_COOKIES[1] : SESSION_COOKIES[0] }).catch(() => null);
+    if (!token) return NextResponse.redirect(new URL("/admin/connexion", req.url));
+    if (token.role !== "SUPER_ADMIN") return new NextResponse("Accès refusé", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
   return NextResponse.next();
 }

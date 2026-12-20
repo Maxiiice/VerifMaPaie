@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { KNOWN_FLAGS, type KnownFlag } from "@/lib/flags";
 
 /** Paramètres du site et feature flags, avec un petit cache mémoire (15 s). */
 const TTL = 15_000;
@@ -35,4 +36,9 @@ export type MaintenanceSetting = { enabled: boolean; message: string };
 
 export function getMaintenance() {
   return getSetting<MaintenanceSetting>("maintenance", { enabled: false, message: "" });
+}
+
+/** Flag connu, avec sa valeur par défaut documentée dans lib/flags.ts. */
+export function flag(key: KnownFlag) {
+  return isFeatureEnabled(key, KNOWN_FLAGS[key].default);
 }

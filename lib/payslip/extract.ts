@@ -1,6 +1,7 @@
 import "server-only";
 import path from "node:path";
 import { env } from "@/lib/env";
+import { flag } from "@/lib/server/settings";
 
 /**
  * Extraction du texte d'un bulletin : pdf-parse pour les PDF « texte »,
@@ -24,6 +25,7 @@ export function sniffMime(buf: Uint8Array): "application/pdf" | "image/png" | "i
 }
 
 async function ocr(images: (Uint8Array | Buffer)[]): Promise<string> {
+  if (!(await flag("ocr"))) throw new Error("OCR désactivé par un administrateur");
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("fra", 1, {
     ...(env().TESSDATA_PATH ? { langPath: env().TESSDATA_PATH, gzip: false } : {}),

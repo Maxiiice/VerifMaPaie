@@ -96,7 +96,7 @@ export function BarChart({ data, title, unit, highlightLast = true }: { data: Ba
                     />
                   )}
                   {last && d.value > 0 && (
-                    <text x={cx} y={y(d.value) - 6} textAnchor="middle" className="fill-foreground text-[11px] font-semibold">
+                    <text x={cx + barW / 2} y={y(d.value) - 6} textAnchor="end" className="fill-foreground text-[11px] font-semibold">
                       {d.display}
                     </text>
                   )}

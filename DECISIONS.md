@@ -206,3 +206,49 @@ Les limites connues sont regroupées à la fin.
   un bulletin PDF généré dont les HS « 25 % » sont payées avec 10 % de majoration. Les taux d'exemple ne
   vivent que dans ces données fictives, jamais dans la logique. Les démos sont supprimées après 24 h
   (`npm run maintenance`, horaire, qui purge aussi les jetons et compteurs expirés).
+
+## Phase 5 — Administration
+
+- **Création des administrateurs uniquement en CLI** (`npm run admin:create -- --email …`) : rôle
+  `SUPER_ADMIN`, mot de passe de 14 caractères minimum (saisi, ou lu dans `ADMIN_PASSWORD` pour
+  l'automatisation), secret TOTP chiffré, QR code affiché **une seule fois** dans le terminal. La 2FA est
+  obligatoire : un compte admin sans TOTP activé ne peut pas se connecter. Aucun écran web ne permet de
+  promouvoir un compte, ni d'agir sur un autre administrateur ou sur soi-même.
+- **Double barrière d'accès** : le proxy lit le JWT et renvoie un vrai 403 avant tout rendu, ce qui évite
+  un 200 en streaming suivi de `forbidden()` ; `requireAdmin()` revérifie ensuite dans chaque page,
+  action et route (la session est en plus invalidée par `sessionVersion`). Layout séparé
+  (`app/admin/(panel)`), pages non indexées.
+- **Accès aux données personnelles « à motif »** : la fiche d'un utilisateur ne montre par défaut que des
+  métadonnées de compte (dates, compteurs). Pour voir contrats, pointages, bulletins et rapports, il faut
+  saisir un motif de 10 caractères minimum. Cela ouvre un accès de **30 minutes**, propre à cet admin et à
+  cet utilisateur, inscrit au journal (`ACCESS_USER_DATA`). Chaque ouverture du fichier original d'un
+  bulletin est journalisée à part (`VIEW_PAYSLIP_FILE`), avec le motif en cours. L'export CSV des
+  comptes exige aussi un motif (`USERS_EXPORT_CSV`).
+- **Journal d'audit inaltérable** : qui (id et e-mail de l'admin, IP), quoi (action, cible), quand,
+  pourquoi (motif). Des triggers MySQL refusent tout `UPDATE` et tout `DELETE` sur `AuditLog`, même
+  depuis la base. En contrepartie, un compte administrateur ayant des entrées au journal ne peut pas être
+  supprimé (la clé étrangère `SET NULL` déclencherait un UPDATE) ; on le suspend ou on le réinitialise
+  en CLI. La cible est stockée en texte libre, donc le journal survit à la suppression d'un utilisateur.
+- **Actions sur les comptes** (toutes avec motif) : suspendre ou réactiver (sessions fermées), envoyer
+  un lien de réinitialisation valable 24 h, supprimer (saisie de « SUPPRIMER », fichiers chiffrés
+  effacés).
+- **Tableau de bord** : chiffres agrégés uniquement, comptes démo et administrateurs exclus. Actifs J/S/M
+  calculés sur `ActivityDay`, une ligne par utilisateur et par jour, sans heure de connexion. Erreurs
+  regroupées par famille de contrôle.
+- **Tables** : pagination, tri et recherche côté serveur par des liens et formulaires GET, qui
+  fonctionnent sans JavaScript. Les paramètres d'URL sont validés : tri sur liste blanche, page bornée,
+  recherche tronquée.
+- **Contenu** : pages SEO, blog et pages légales en **Markdown restreint** maison (`lib/markdown.ts`).
+  Le HTML n'est jamais interprété ; les liens se limitent à http(s), mailto et chemins internes
+  (`//hôte` refusé). Rendu en éléments React, sans `dangerouslySetInnerHTML`. La FAQ, les annonces in-app
+  (période, ton) et les modèles d'e-mails (surcharge des modèles par défaut) sont modifiables.
+- **Parser** : le dictionnaire est copié en base au premier usage puis devient modifiable (activer,
+  désactiver, supprimer, expression régulière validée). La file des libellés non reconnus ne garde que le
+  libellé normalisé et un compteur, ni montant ni donnée personnelle. Un clic sur un libellé l'ajoute au
+  dictionnaire.
+- **Système** :
+  - le mode maintenance renvoie 503 partout sauf sur `/admin` et l'authentification ;
+  - trois feature flags sont branchés : `signup`, `demo`, `ocr` (valeurs par défaut dans
+    `lib/flags.ts`), et d'autres flags peuvent être créés ;
+  - paramètres du site en JSON ;
+  - journal des erreurs filtrable (niveau, message, chemin, digest).

@@ -10,6 +10,7 @@ import { sendTemplatedEmail } from "@/lib/server/mailer";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { clientIp } from "@/lib/server/request";
 import { SITE } from "@/lib/site";
+import { flag } from "@/lib/server/settings";
 import { emailSchema, loginSchema, passwordSchema, registerSchema, safeNext, type FormState } from "@/lib/validation/auth";
 
 const SIGNIN_ERRORS: Record<string, string> = {
@@ -38,6 +39,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
 }
 
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!(await flag("signup"))) return { error: "Les inscriptions sont momentanément fermées." };
   const ip = await clientIp();
   const limit = await rateLimit(`register:${ip}`, 5, 60 * 60);
   if (!limit.ok) return { error: "Trop d'inscriptions depuis cette connexion. Réessayez plus tard." };
