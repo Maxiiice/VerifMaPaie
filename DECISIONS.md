@@ -120,3 +120,59 @@ Les limites connues sont regroupées à la fin.
   utilise la version en vigueur au dernier jour du mois. `diffParams` liste les taux modifiés entre
   deux versions (alerte affichée dans l'éditeur).
 - **Simulateur net → brut** : inversion par dichotomie du moteur lui-même (aucune formule parallèle).
+
+## Phase 3 — Analyse de bulletin (`lib/payslip/`)
+
+- **Stockage** : le fichier est chiffré AES-256-GCM (`ENCRYPTION_KEY`) dès réception et écrit sous
+  `STORAGE_DIR/files/xx/<aléa>.bin` (nom aléatoire, hors du dossier public, mode 600). Le texte extrait
+  est lui aussi chiffré en base (`Payslip.textEnc`). L'original n'est servi qu'à son propriétaire, en
+  `no-store`, avec une CSP « sandbox ».
+- **Type de fichier** : vérifié par les octets magiques (PDF, PNG, JPEG, WebP), pas par l'extension ;
+  10 Mo maximum ; 30 envois par heure et par utilisateur.
+- **Extraction** : pdf-parse v2 (colonnes séparées par des tabulations) ; si le PDF contient moins de
+  60 caractères utiles (scan), les 4 premières pages sont rendues en PNG puis passées à l'OCR
+  tesseract.js (`fra`). Les photos passent directement par l'OCR. Tout reste sur le serveur ; seul le
+  modèle de langue est téléchargé une fois (aucune donnée utilisateur), ou lu depuis `TESSDATA_PATH`
+  pour un serveur sans accès sortant. L'analyse est synchrone dans la Server Action (quelques
+  secondes ; jusqu'à ~30 s en OCR) : pas de file de tâches à exploiter sur un VPS simple.
+- **Parser pur** : lecture des nombres français (espaces fines, milliers, signe en fin), séparation
+  libellé/colonnes, puis affectation base / taux / montant / taux et montant patronaux **en vérifiant
+  base × taux ≈ montant** (taux en € ou en %). Les entiers qui précèdent un triplet cohérent sont
+  rendus au libellé (« Tranche 1 »). Une ligne n'est retenue que si elle contient un montant décimal
+  (les adresses et numéros de l'en-tête sont ainsi écartés). La période vient de « Période du … »,
+  d'un nom de mois ou de « MM/AAAA ».
+- **Dictionnaire de synonymes en base** (`SynonymEntry`) : motif simple (« le libellé normalisé
+  contient ce texte, en début de mot ») ou regex ; le motif le plus long l'emporte. Les synonymes par
+  défaut (`DEFAULT_SYNONYMS`) sont copiés en base au premier usage, puis éditables depuis l'admin.
+  Les libellés non reconnus vont dans `UnrecognizedLabel`, normalisés et **sans chiffres**.
+- **Codes canoniques** volontairement peu nombreux (salaire, heures, HS, complémentaires, majorations,
+  astreinte, prime, IFM, précarité, ICCP, cotisation, PAS, frais, totaux, ignoré). Les cotisations et
+  primes sont rapprochées du profil par ressemblance de libellé (mots communs ≥ 50 %) ; les tranches
+  d'HS par le pourcentage du libellé, sinon par ordre de taux.
+- **Contrôles** (`checkPayslip`, pur) : base × taux = montant ; somme des rémunérations = brut ;
+  brut − cotisations = net avant impôt ; net − PAS + frais = net payé ; heures payées = heures
+  pointées (tolérance fixe de 0,05 h) ; chaque ligne attendue par le moteur de paie (présente,
+  montant, taux appliqué, base) ; taux modifiés depuis le bulletin précédent du même contrat.
+  Les retenues imprimées en négatif sont acceptées.
+- **Statuts** : OK, écart, manquant, non paramétré. Un taux non paramétré n'est **pas** contrôlé et ne
+  pèse pas dans le score. Score = OK ÷ (OK + écarts + manquants), sur 100 ; un changement de taux
+  compte comme un écart à vérifier (il peut être légitime, l'explication le dit). Tolérance réglable
+  par l'utilisateur (5 centimes par défaut), mémorisée sur son compte.
+- **Mois sans pointage** : la comparaison avec la paie attendue est remplacée par un constat « non
+  paramétré » (comparer à 0 h n'aurait pas de sens) ; les contrôles internes au bulletin restent.
+- **Correction manuelle** : l'utilisateur peut tout corriger (libellé, nature, colonnes, totaux,
+  contrat, mois) ; l'enregistrement remplace les lignes et relance le contrôle. On garde les 5 derniers
+  contrôles par bulletin.
+- **« Utiliser ces taux pour mon profil »** : `linesToProfile` (pur) recopie uniquement ce qui est lu
+  (taux horaire ou salaire mensuel, majorations, IFM/ICCP/précarité, PAS, panier, km, primes,
+  cotisations avec nature d'assiette déduite de la base lue et du libellé). Les seuils d'HS ne figurent
+  pas sur un bulletin : seules les majorations des tranches existantes sont complétées. Le formulaire
+  prérempli, daté du 1er du mois du bulletin, doit être validé par l'utilisateur.
+- **Rapport PDF** : pdf-lib avec les polices standard (WinAnsi), donc sans police à embarquer ; les
+  caractères hors WinAnsi sont remplacés.
+- **Tests** : `tests/unit/payslip-parse.test.ts` (nombres, dictionnaire, colonnes, période, aller-retour
+  PDF → pdf-parse → lignes) et `tests/unit/payslip-check.test.ts` (bulletin conforme, HS mal majorées,
+  IFM absente, erreur de calcul et tolérance, sommes, heures, changement de taux, paramètres
+  manquants, préremplissage) ; e2e `tests/e2e/payslips.spec.ts` (dépôt d'un PDF avec une erreur
+  volontaire → écarts → rapport PDF → profil prérempli). La chaîne OCR a été vérifiée à la main sur
+  une page rendue (lecture correcte) mais n'est pas dans la CI (téléchargement du modèle).
