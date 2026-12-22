@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { tableParams } from "@/lib/server/admin-table";
 import { audit } from "@/lib/server/audit";
-import { getCurrentUser } from "@/lib/server/dal";
+import { getSessionUser } from "@/lib/server/dal";
 import { isSameOrigin } from "@/lib/server/request";
 import { USER_FILTERS, USER_SORTS, userWhere } from "../query";
 
@@ -15,7 +15,7 @@ const cell = (v: unknown) => {
 /** Export CSV des comptes (POST avec motif obligatoire, journalisé). */
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return new Response("Origine refusée", { status: 403 });
-  const admin = await getCurrentUser();
+  const admin = await getSessionUser();
   if (!admin || admin.role !== "SUPER_ADMIN") return new Response("Accès refusé", { status: 403 });
   const reason = z.string().trim().min(10).max(500).safeParse((await req.formData()).get("reason"));
   if (!reason.success) return new Response("Motif obligatoire (10 caractères minimum).", { status: 400 });

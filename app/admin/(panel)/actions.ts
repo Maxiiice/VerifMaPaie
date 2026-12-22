@@ -24,17 +24,6 @@ function fail(e: z.ZodError): FormState {
 
 /* ---------- Utilisateurs ---------- */
 
-/** Ouvre un accès de 30 minutes aux données personnelles d'un utilisateur, motif obligatoire. */
-export async function grantDataAccessAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
-  const p = z.object({ userId: id, reason }).safeParse(Object.fromEntries(fd));
-  if (!p.success) return fail(p.error);
-  if (!(await db.user.count({ where: { id: p.data.userId } }))) return { error: "Utilisateur introuvable." };
-  await audit(admin, { action: "ACCESS_USER_DATA", targetType: "User", targetId: p.data.userId, targetUserId: p.data.userId, reason: p.data.reason });
-  revalidatePath(`/admin/utilisateurs/${p.data.userId}`);
-  return { ok: true };
-}
-
 async function targetFor(adminId: string, userId: string) {
   const u = await db.user.findUnique({ where: { id: userId } });
   if (!u) return { error: "Utilisateur introuvable." } as const;

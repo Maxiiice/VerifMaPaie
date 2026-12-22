@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/server/dal";
 export const metadata = { title: "Journal d'audit" };
 
 const FAMILIES = [
-  { value: "ACCESS", label: "Accès aux données", prefixes: ["ACCESS_", "VIEW_", "USERS_EXPORT"] },
+  { value: "ACCESS", label: "Accès aux données", prefixes: ["ACCESS_", "VIEW_", "IMPERSONATE_", "USERS_EXPORT"] },
   { value: "USER", label: "Comptes", prefixes: ["USER_", "ADMIN_"] },
   { value: "CONTENT", label: "Contenu", prefixes: ["CONTENT_"] },
   { value: "PARSER", label: "Parser", prefixes: ["PARSER_"] },

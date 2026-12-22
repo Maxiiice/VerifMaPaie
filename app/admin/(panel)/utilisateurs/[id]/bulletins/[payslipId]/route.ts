@@ -1,18 +1,16 @@
 import { db } from "@/lib/db";
-import { activeDataAccess, audit } from "@/lib/server/audit";
-import { getCurrentUser } from "@/lib/server/dal";
+import { logDataView } from "@/lib/server/audit";
+import { getSessionUser } from "@/lib/server/dal";
 import { getDecrypted } from "@/lib/server/storage";
 
-/** Fichier de bulletin servi à un administrateur : accès à motif ouvert exigé, consultation journalisée. */
+/** Fichier de bulletin servi à un administrateur : chaque consultation est journalisée automatiquement. */
 export async function GET(_req: Request, ctx: RouteContext<"/admin/utilisateurs/[id]/bulletins/[payslipId]">) {
-  const admin = await getCurrentUser();
+  const admin = await getSessionUser();
   if (!admin || admin.role !== "SUPER_ADMIN") return new Response("Accès refusé", { status: 403 });
   const { id, payslipId } = await ctx.params;
-  const access = await activeDataAccess(admin.id, id);
-  if (!access) return new Response("Ouvrez d'abord l'accès aux données de cet utilisateur, avec un motif.", { status: 403 });
   const p = await db.payslip.findFirst({ where: { id: payslipId, userId: id }, select: { fileKey: true, mimeType: true, fileName: true } });
   if (!p) return new Response("Introuvable", { status: 404 });
-  await audit(admin, { action: "VIEW_PAYSLIP_FILE", targetType: "Payslip", targetId: payslipId, targetUserId: id, reason: access.reason });
+  await logDataView(admin, id, "VIEW_PAYSLIP_FILE", { payslipId });
   const data = await getDecrypted(p.fileKey);
   return new Response(new Uint8Array(data), {
     headers: {

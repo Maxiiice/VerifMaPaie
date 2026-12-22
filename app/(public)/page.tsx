@@ -33,7 +33,7 @@ const features = [
   { Icon: FileSearch, title: "Contrôles ligne à ligne", text: "Base × taux = montant, total brut et net, heures payées contre heures pointées, majorations, lignes manquantes." },
   { Icon: Workflow, title: "Multi-contrats", text: "Intérim, CDI, CDD, temps partiel, saisonnier, apprenti — et plusieurs employeurs en même temps." },
   { Icon: WifiOff, title: "Hors ligne", text: "Application installable. Le pointage fonctionne en cave, en entrepôt ou en chantier." },
-  { Icon: ShieldCheck, title: "Bulletins chiffrés", text: "Vos fichiers sont chiffrés (AES-256-GCM). Tout accès par un administrateur exige un motif et est journalisé." },
+  { Icon: ShieldCheck, title: "Bulletins chiffrés", text: "Vos fichiers sont chiffrés (AES-256-GCM). Chaque accès par un administrateur est journalisé automatiquement." },
 ];
 
 export default function HomePage() {

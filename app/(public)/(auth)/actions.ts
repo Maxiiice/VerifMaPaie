@@ -12,6 +12,7 @@ import { clientIp } from "@/lib/server/request";
 import { SITE } from "@/lib/site";
 import { flag } from "@/lib/server/settings";
 import { emailSchema, loginSchema, passwordSchema, registerSchema, safeNext, type FormState } from "@/lib/validation/auth";
+import { stopImpersonation } from "@/lib/server/impersonation";
 
 const SIGNIN_ERRORS: Record<string, string> = {
   invalid: "E-mail ou mot de passe incorrect.",
@@ -65,6 +66,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
 }
 
 export async function logoutAction() {
+  await stopImpersonation();
   await signOut({ redirectTo: "/" });
 }
 

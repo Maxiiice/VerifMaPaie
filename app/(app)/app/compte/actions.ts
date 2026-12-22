@@ -19,8 +19,11 @@ export async function updateNameAction(_prev: FormState, fd: FormData): Promise<
   return { ok: true, message: "Nom enregistré." };
 }
 
+const IMPERSONATING = { error: "Action réservée au titulaire du compte : impossible en mode administrateur." };
+
 export async function changePasswordAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (user.impersonatedBy) return IMPERSONATING;
   if (user.isDemo) return { error: "Indisponible en mode démo." };
   const limit = await rateLimit(`pwd:${user.id}`, 5, 15 * 60);
   if (!limit.ok) return { error: "Trop de tentatives. Réessayez dans un quart d'heure." };
@@ -37,6 +40,7 @@ export async function changePasswordAction(_prev: FormState, fd: FormData): Prom
 /** Suppression définitive du compte et de toutes ses données (droit à l'effacement). */
 export async function deleteAccountAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (user.impersonatedBy) return IMPERSONATING;
   if (user.role === "SUPER_ADMIN") return { error: "Un compte administrateur se supprime en ligne de commande." };
   const limit = await rateLimit(`delete:${user.id}`, 5, 15 * 60);
   if (!limit.ok) return { error: "Trop de tentatives. Réessayez dans un quart d'heure." };

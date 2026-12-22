@@ -5,7 +5,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata = {
   title: "Politique de confidentialité",
-  description: "Quelles données VérifMaPaie conserve, pourquoi, combien de temps, qui peut y accéder (y compris les administrateurs, avec motif et journal) et comment exercer vos droits.",
+  description: "Quelles données VérifMaPaie conserve, pourquoi, combien de temps, qui peut y accéder (y compris les administrateurs, avec journal d'audit) et comment exercer vos droits.",
   alternates: { canonical: "/confidentialite" },
 };
 
@@ -46,13 +46,14 @@ export default function PrivacyPage() {
 
       <h2 id="acces-admin">Accès par un administrateur</h2>
       <p>
-        Les administrateurs de {SITE.name} disposent d&apos;un espace protégé par une double authentification. Par défaut, ils ne voient de votre compte que
-        des informations générales (adresse e-mail, date d&apos;inscription, nombre de contrats et de bulletins). <strong>Pour consulter vos contrats, vos
-        pointages, vos bulletins ou vos rapports, un administrateur doit saisir un motif</strong> (par exemple : votre demande d&apos;assistance). Cet accès
-        dure 30 minutes au plus.
+        Les administrateurs de {SITE.name} disposent d&apos;un espace protégé par une double authentification. Pour assurer le support, corriger une
+        erreur ou faire fonctionner le service, <strong>ils peuvent consulter toutes les données de votre compte</strong> (contrats, profils de paie,
+        pointages, frais, congés, bulletins et rapports) et, si nécessaire, <strong>agir dans votre espace en votre nom</strong> pour modifier ces données,
+        pendant une heure au plus. Ils ne peuvent ni changer votre mot de passe depuis votre espace, ni supprimer votre compte à votre place.
       </p>
       <p>
-        Chaque accès est inscrit dans un <strong>journal d&apos;audit horodaté</strong> : qui, quoi, quand, pourquoi. Ce journal ne peut être ni modifié ni
+        Chaque consultation et chaque session « en votre nom » est inscrite <strong>automatiquement</strong> dans un{" "}
+        <strong>journal d&apos;audit horodaté</strong> : qui, quoi, quand. Ce journal ne peut être ni modifié ni
         effacé, y compris par les administrateurs. Les accès à vos données figurent dans l&apos;export de vos données, et leur nombre est affiché dans
         « Mon compte ».
       </p>
@@ -64,7 +65,7 @@ export default function PrivacyPage() {
         <li>Les liens de réinitialisation de mot de passe expirent au bout d&apos;une heure (24 heures s&apos;ils sont envoyés par un administrateur).</li>
         <li>
           Le journal d&apos;audit est conservé pour la traçabilité des accès ; il ne contient pas le contenu de vos documents, seulement l&apos;identifiant
-          de votre compte, l&apos;action et le motif.
+          de votre compte, l&apos;action et sa date.
         </li>
       </ul>
 

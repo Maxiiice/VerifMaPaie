@@ -27,7 +27,7 @@ export const DEFAULT_FAQ = [
   {
     question: "Qui peut voir mes bulletins ?",
     answer:
-      "Vous. Les fichiers sont chiffrés. Un administrateur ne peut les consulter que pour un motif précis (support, demande de votre part) ; chaque accès est inscrit dans un journal qui ne peut pas être modifié, et figure dans l'export de vos données.",
+      "Vous, et les administrateurs du service pour le support. Les fichiers sont chiffrés ; chaque consultation par un administrateur est inscrite automatiquement dans un journal qui ne peut pas être modifié, et figure dans l'export de vos données.",
   },
   {
     question: "Comment supprimer mon compte ?",

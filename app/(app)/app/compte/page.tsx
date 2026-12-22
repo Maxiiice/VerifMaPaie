@@ -26,7 +26,7 @@ export default async function AccountPage() {
   const user = await requireUser();
   const [account, accesses] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { createdAt: true, email: true, name: true } }),
-    db.auditLog.count({ where: { targetUserId: user.id, action: { in: ["ACCESS_USER_DATA", "VIEW_PAYSLIP_FILE"] } } }),
+    db.auditLog.count({ where: { targetUserId: user.id, action: { in: ["ACCESS_USER_DATA", "VIEW_USER_DATA", "VIEW_PAYSLIP_FILE", "IMPERSONATE_START"] } } }),
   ]);
   return (
     <>
@@ -72,7 +72,7 @@ export default async function AccountPage() {
             <span>
               {accesses === 0
                 ? "Aucun administrateur n'a consulté vos données."
-                : `${accesses} consultation(s) de vos données par un administrateur, chacune avec un motif (détail dans l'export).`}{" "}
+                : `${accesses} consultation(s) de vos données par un administrateur, toutes inscrites au journal (détail dans l'export).`}{" "}
               <Link href="/confidentialite" className="underline underline-offset-4">
                 Politique de confidentialité
               </Link>

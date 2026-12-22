@@ -26,13 +26,18 @@ export async function audit(
   });
 }
 
-/** Durée d'un accès aux données personnelles ouvert avec un motif. */
-export const DATA_ACCESS_MINUTES = 30;
+export const DIRECT_ACCESS_REASON = "Accès administrateur direct";
 
-/** Dernier accès aux données d'un utilisateur, encore valide, ouvert par cet administrateur. */
-export async function activeDataAccess(actorId: string, targetUserId: string) {
-  return db.auditLog.findFirst({
-    where: { actorId, targetUserId, action: "ACCESS_USER_DATA", createdAt: { gte: new Date(Date.now() - DATA_ACCESS_MINUTES * 60_000) } },
-    orderBy: { createdAt: "desc" },
+/**
+ * Consultation des données personnelles d'un utilisateur par un administrateur : inscrite
+ * automatiquement au journal. Une seule ligne par administrateur, compte et type de vue
+ * toutes les 10 minutes, pour garder le journal lisible.
+ */
+export async function logDataView(actor: Pick<CurrentUser, "id" | "email">, targetUserId: string, action = "VIEW_USER_DATA", metadata?: Record<string, unknown>) {
+  const recent = await db.auditLog.findFirst({
+    where: { actorId: actor.id, targetUserId, action, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+    select: { id: true, metadata: true },
   });
+  if (recent && JSON.stringify(recent.metadata ?? null) === JSON.stringify(metadata ?? null)) return;
+  await audit(actor, { action, targetType: "User", targetId: targetUserId, targetUserId, reason: DIRECT_ACCESS_REASON, metadata });
 }

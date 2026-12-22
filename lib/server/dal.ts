@@ -5,6 +5,7 @@ import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { todayKey } from "@/lib/time/tz";
+import { readImpersonation } from "./impersonation";
 
 /**
  * Data Access Layer : point unique de lecture de la session.
@@ -20,9 +21,39 @@ export type CurrentUser = {
   onboardedAt: Date | null;
   toleranceCents: number;
   alertSettings: unknown;
+  /** Renseigné quand un administrateur agit dans cet espace (« se connecter en tant que »). */
+  impersonatedBy: { id: string; email: string } | null;
 };
 
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+const USER_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  status: true,
+  sessionVersion: true,
+  isDemo: true,
+  onboardedAt: true,
+  toleranceCents: true,
+  alertSettings: true,
+  lastSeenAt: true,
+} as const;
+
+type Row = { id: string; email: string; name: string | null; role: CurrentUser["role"]; isDemo: boolean; onboardedAt: Date | null; toleranceCents: number; alertSettings: unknown };
+const toCurrent = (u: Row, impersonatedBy: CurrentUser["impersonatedBy"] = null): CurrentUser => ({
+  id: u.id,
+  email: u.email,
+  name: u.name,
+  role: u.role,
+  isDemo: u.isDemo,
+  onboardedAt: u.onboardedAt,
+  toleranceCents: u.toleranceCents,
+  alertSettings: u.alertSettings,
+  impersonatedBy,
+});
+
+/** Titulaire réel de la session (jamais l'utilisateur incarné). */
+export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   // Lecture de session = donnée de requête : jamais dans le shell prérendu
   await io();
   const session = await auth();
@@ -31,19 +62,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const sv = (session as unknown as { sv?: number }).sv;
   const user = await db.user.findUnique({
     where: { id },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      status: true,
-      sessionVersion: true,
-      isDemo: true,
-      onboardedAt: true,
-      toleranceCents: true,
-      alertSettings: true,
-      lastSeenAt: true,
-    },
+    select: USER_SELECT,
   });
   if (!user || user.status !== "ACTIVE" || user.sessionVersion !== sv) return null;
 
@@ -56,16 +75,21 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       db.activityDay.upsert({ where: { userId_day: { userId: id, day } }, create: { userId: id, day }, update: {} }),
     ]).catch(() => undefined);
   }
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    isDemo: user.isDemo,
-    onboardedAt: user.onboardedAt,
-    toleranceCents: user.toleranceCents,
-    alertSettings: user.alertSettings,
-  };
+  return toCurrent(user);
+});
+
+/**
+ * Utilisateur dont on affiche et modifie les données : le titulaire de la session, ou le compte
+ * incarné par un administrateur. L'incarnation ne met pas à jour l'activité de l'utilisateur.
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const real = await getSessionUser();
+  if (!real || real.role !== "SUPER_ADMIN") return real;
+  const targetId = await readImpersonation(real.id);
+  if (!targetId) return real;
+  const target = await db.user.findUnique({ where: { id: targetId }, select: USER_SELECT });
+  if (!target || target.role !== "USER") return real;
+  return toCurrent(target, { id: real.id, email: real.email });
 });
 
 export async function requireUser(): Promise<CurrentUser> {
@@ -75,7 +99,7 @@ export async function requireUser(): Promise<CurrentUser> {
 }
 
 export async function requireAdmin(): Promise<CurrentUser> {
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
   if (!user) redirect("/admin/connexion");
   if (user.role !== "SUPER_ADMIN") forbidden();
   return user;

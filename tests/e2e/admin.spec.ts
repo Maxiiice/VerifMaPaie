@@ -22,7 +22,7 @@ async function adminLogin(page: Page, email: string, password: string, secret: s
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible({ timeout: 20_000 });
 }
 
-test("administration : 2FA, accès aux données à motif, audit, actions, contenu, parser, système", async ({ browser, page }) => {
+test("administration : 2FA, accès direct journalisé, se connecter en tant que, audit, actions, contenu, parser, système", async ({ browser, page }) => {
   test.setTimeout(180_000);
 
   // Un utilisateur avec des données (compte démo), dans un contexte séparé.
@@ -55,27 +55,31 @@ test("administration : 2FA, accès aux données à motif, audit, actions, conten
   // Utilisateurs : filtre démo, fiche.
   await page.goto("/admin/utilisateurs?demo=oui&sort=createdAt&dir=desc");
   await page.locator("a[href^='/admin/utilisateurs/c']").first().click();
-  await expect(page.getByRole("heading", { name: "Données personnelles" })).toBeVisible();
-  await expect(page.getByText("sont masqués")).toBeVisible();
-
-  // Motif trop court refusé, puis accès ouvert.
-  const accessForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Ouvrir l'accès" }) });
-  await accessForm.getByLabel(/Motif/).fill("court");
-  await accessForm.getByLabel(/Motif/).evaluate((el) => el.removeAttribute("minlength"));
-  await accessForm.getByRole("button", { name: "Ouvrir l'accès" }).click();
-  await expect(page.getByText("Motif obligatoire")).toBeVisible();
-  const reason = "Ticket support n°4521 : vérification d'un écart signalé";
-  await accessForm.getByLabel(/Motif/).fill(reason);
-  await accessForm.getByRole("button", { name: "Ouvrir l'accès" }).click();
-  await expect(page.getByText(`motif : « ${reason} »`)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "Contrats" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bulletins et rapports" })).toBeVisible();
+  // Accès direct : toutes les données visibles sans motif, consultation journalisée.
+  await expect(page.getByRole("heading", { name: "Données du compte" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contrats et profils de paie" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bulletins et rapports/ })).toBeVisible();
+  await expect(page.getByText(/Profil applicable au/).first()).toBeVisible();
+  const userUrl = page.url();
+  const demoId = userUrl.split("/").pop()!.split("?")[0];
 
   // Fichier original : servi et journalisé.
   const href = await page.getByRole("link", { name: "Fichier original" }).first().getAttribute("href");
   const file = await page.request.get(href!);
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toContain("application/pdf");
+
+  // Se connecter en tant que : l'admin voit l'espace de l'utilisateur, ne peut pas supprimer le compte, puis revient.
+  await page.getByRole("button", { name: "Se connecter en tant que" }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 20_000 });
+  await expect(page.getByText("Mode administrateur")).toBeVisible();
+  await page.goto("/app/compte");
+  await expect(page.getByText("Mode administrateur")).toBeVisible();
+  await page.getByRole("button", { name: "Revenir à l'admin" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/utilisateurs/${demoId}`), { timeout: 20_000 });
+  await page.goto("/app");
+  await expect(page.getByText("Mode administrateur")).toHaveCount(0);
+  await page.goto(userUrl);
 
   // Suspension avec motif : la session de l'utilisateur est fermée.
   const statusForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Suspendre le compte" }) });
@@ -87,9 +91,11 @@ test("administration : 2FA, accès aux données à motif, audit, actions, conten
   await userCtx.close();
 
   // Journal d'audit : qui, quoi, quand, pourquoi.
-  await page.goto(`/admin/audit?q=${encodeURIComponent("4521")}`);
+  await page.goto(`/admin/audit?family=ACCESS&q=${encodeURIComponent(demoId)}`);
   const table = page.getByRole("table", { name: "Journal d'audit" });
-  await expect(table).toContainText("ACCESS_USER_DATA");
+  await expect(table).toContainText("VIEW_USER_DATA");
+  await expect(table).toContainText("IMPERSONATE_START");
+  await expect(table).toContainText("IMPERSONATE_STOP");
   await expect(table).toContainText("VIEW_PAYSLIP_FILE");
   await expect(table).toContainText(email);
   await page.goto("/admin/audit?family=USER");

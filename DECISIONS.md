@@ -218,7 +218,7 @@ Les limites connues sont regroupées à la fin.
   un 200 en streaming suivi de `forbidden()` ; `requireAdmin()` revérifie ensuite dans chaque page,
   action et route (la session est en plus invalidée par `sessionVersion`). Layout séparé
   (`app/admin/(panel)`), pages non indexées.
-- **Accès aux données personnelles « à motif »** : la fiche d'un utilisateur ne montre par défaut que des
+- **Accès aux données personnelles « à motif »** (remplacé par l'accès direct, voir « Évolutions ») : la fiche d'un utilisateur ne montre par défaut que des
   métadonnées de compte (dates, compteurs). Pour voir contrats, pointages, bulletins et rapports, il faut
   saisir un motif de 10 caractères minimum. Cela ouvre un accès de **30 minutes**, propre à cet admin et à
   cet utilisateur, inscrit au journal (`ACCESS_USER_DATA`). Chaque ouverture du fichier original d'un
@@ -301,6 +301,38 @@ Les limites connues sont regroupées à la fin.
 - **Outils d'exécution** : `tsx`, `dotenv` et `prisma` sont des dépendances de production (scripts planifiés, migrations), et
   `ecosystem.config.cjs` décrit l'application et les crons pour PM2.
 
+## Évolutions après la phase 6
+
+### Pointage : journée coupée
+
+- **Une coupure = deux pointages** : chaque plage (avant et après la coupure) est un `TimeEntry` distinct avec ses vraies heures.
+  Le moteur découpe déjà chaque pointage par jour de Paris : nuit, dimanche, jours fériés et heures supplémentaires restent
+  calculés sur le bon créneau, sans nouveau modèle de données.
+- **Chrono** : bouton « Coupure (je dépointe) » qui clôt la plage en cours sans pause ; l'état « en coupure » (contrat, mission,
+  type, heure) est gardé sur l'appareil (IndexedDB, clé `pause`). « Je reprends » ouvre une nouvelle plage avec les mêmes
+  réglages, « Ma journée est finie » efface l'état. Si l'envoi de la clôture est interrompu (appli fermée juste après), il est
+  renvoyé au chargement suivant.
+- **Saisie manuelle** : plusieurs plages par jour (« Ajouter une coupure », 6 au plus), chacune avec sa pause. Une plage qui
+  commence avant la fin de la précédente passe au lendemain si la reprise a lieu dans les 8 heures (poste de nuit) ; sinon
+  c'est un chevauchement refusé (`lib/time/shifts.ts`, testé). En modification, la première plage garde l'identifiant du pointage.
+
+### Administration : accès direct
+
+- **Plus de motif pour consulter** (demande explicite) : la fiche d'un utilisateur montre directement contrats, profils de
+  paie (toutes les versions et leurs valeurs), pointages et frais du mois, congés, bulletins, rapports et fichiers.
+  Chaque consultation est **journalisée automatiquement** (`VIEW_USER_DATA`, `VIEW_PAYSLIP_FILE`, motif « Accès
+  administrateur direct ») ; une ligne au plus par admin, compte et vue toutes les 10 minutes pour garder le journal lisible.
+  Les actions sur le compte (suspension, réinitialisation, suppression) et l'export CSV gardent leur motif.
+- **« Se connecter en tant que »** : cookie `vmp_as` httpOnly chiffré (AES-GCM) qui désigne le compte incarné, valable 1 heure,
+  lié à l'id de l'admin. La session reste celle de l'admin : `getSessionUser()` donne toujours le titulaire réel
+  (`requireAdmin` l'utilise), `getCurrentUser()` renvoie le compte incarné. Les comptes administrateurs ne peuvent pas être
+  incarnés. Début et fin sont journalisés (`IMPERSONATE_START` / `IMPERSONATE_STOP`) ; les modifications faites pendant
+  la session ne sont pas journalisées une par une. Bandeau permanent « Mode administrateur » avec « Revenir à l'admin ».
+  Interdits pendant l'incarnation : changer le mot de passe, supprimer le compte. L'activité (actifs du jour) de
+  l'utilisateur n'est pas mise à jour. Entrée et sortie passent par des formulaires HTML classiques (POST puis 303) pour
+  une navigation complète, sans page en cache côté client.
+- Politique de confidentialité, FAQ, page d'accueil et « Mon compte » décrivent ce fonctionnement.
+
 ## Limites connues
 
 - **Lighthouse mobile** : la performance simulée (4G lente) est de 81 à 90, sous l'objectif de 95, alors que le LCP observé est de 0,74 s.
@@ -321,5 +353,7 @@ Les limites connues sont regroupées à la fin.
   installer la PWA.
 - **OCR** : sans `TESSDATA_PATH`, le modèle de langue est téléchargé une fois depuis le CDN de tesseract (aucune donnée utilisateur envoyée).
 - **E-mails** : sans `SMTP_URL`, ils ne partent pas (affichés dans la console en développement).
-- **Tests sous Windows** : Vitest plante parfois au démarrage (« reading 'config' »), toujours quand on filtre des fichiers ; relancer la suite
-  complète suffit.
+- **Tests sous Windows** : Vitest plante au démarrage (« reading 'config' ») quand on filtre des fichiers ou qu'on le lance depuis
+  Git Bash ; la suite complète lancée depuis PowerShell fonctionne.
+- **Incarnation et appareil** : le chrono et la coupure en cours sont gardés dans le navigateur ; un admin qui incarne un compte depuis
+  son propre navigateur partage cet état local.
