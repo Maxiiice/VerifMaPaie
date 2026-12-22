@@ -18,6 +18,8 @@ export type ContractGuess = {
   weeklyHours: number | null;
   hourlyRate: number | null;
   monthlySalary: number | null;
+  /** Numéro du contrat (ou de la mission), quand il est imprimé : sert à découper un PDF qui en regroupe plusieurs. */
+  contractNumber?: string | null;
 };
 
 export type PayslipFacts = { employerName: string | null; clientCompany: string | null; siren: string | null };
@@ -140,7 +142,22 @@ export function parseContractText(text: string): ContractGuess {
     weeklyHours: weeklyHours != null && weeklyHours >= 1 && weeklyHours <= 60 ? weeklyHours : null,
     hourlyRate: hourlyM ? parseFrenchNumber(hourlyM[1]) : null,
     monthlySalary: monthlyM ? parseFrenchNumber(monthlyM[1]) : null,
+    contractNumber: contractNumberOf(text),
   };
+}
+
+const CONTRACT_NUMBER = [
+  /contrat(?:\s+de\s+(?:mission|travail)(?:\s+temporaire)?)?\s*(?:n\s*(?:°|º|o)|num[ée]ro)\.?\s*:?\s*(?<n>[A-Z]{0,4}[/-]?\d[A-Z0-9/._-]{2,24})/i,
+  /(?:n(?:°|º|o)|num[ée]ro|r[ée]f[ée]rence)\.?\s*(?:de\s+|du\s+)?(?:contrat|mission)\s*:?\s*(?<n>[A-Z]{0,4}[/-]?\d[A-Z0-9/._-]{2,24})/i,
+];
+
+/** Numéro de contrat ou de mission (« Contrat de mission n° 2026-00412 », « N° de contrat : M123456 »). */
+export function contractNumberOf(text: string): string | null {
+  for (const re of CONTRACT_NUMBER) {
+    const n = re.exec(text)?.groups?.n;
+    if (n) return n.replace(/[._-]+$/, "").toUpperCase();
+  }
+  return null;
 }
 
 /** Employeur (et entreprise utilisatrice) d'un bulletin. */
@@ -185,9 +202,28 @@ export function employerKey(name: string | null, siren: string | null): string |
  */
 export function splitPayslipPages(pages: string[]): number[][] {
   const NUM = /bulletin de (?:paie|salaire)\s*(?:n(?:°|o|um[ée]ro)\.?)\s*:?\s*(\d[\d -]{2,}\d)/i;
+  return groupPages(pages, (text) => NUM.exec(text)?.[1].replace(/\s+/g, " ") ?? null);
+}
+
+/**
+ * Un PDF peut regrouper plusieurs contrats (toutes les missions d'intérim de l'année, avenants…).
+ * Les pages sont regroupées par numéro de contrat ; une page sans numéro suit la précédente.
+ * Sans numéro lisible nulle part, une page qui commence par un titre de contrat en ouvre un nouveau.
+ */
+export function splitContractPages(pages: string[]): number[][] {
+  const keyed = groupPages(pages, contractNumberOf);
+  if (keyed.length > 1 || pages.some((t) => contractNumberOf(t))) return keyed;
+  const TITLE = /^\s*contrat (?:de mission|de travail|a duree (?:in)?determinee)/;
+  return groupPages(pages, (text, i) => {
+    const head = normalizeLabel(text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 4).join(" "));
+    return TITLE.test(head) ? `titre:${i}` : null;
+  });
+}
+
+function groupPages(pages: string[], keyOf: (text: string, i: number) => string | null): number[][] {
   const groups: { key: string | null; pages: number[] }[] = [];
   pages.forEach((text, i) => {
-    const key = NUM.exec(text)?.[1].replace(/\s+/g, " ") ?? null;
+    const key = keyOf(text, i);
     const last = groups.at(-1);
     if (last && (key === null || key === last.key || last.key === null)) {
       last.pages.push(i);

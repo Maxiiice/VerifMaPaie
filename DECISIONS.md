@@ -365,9 +365,50 @@ Les limites connues sont regroupées à la fin.
   cotisation ne reçoit qu'une ligne par bulletin (« CSG non imposable » et « CSG/CRDS imposable » restent distinctes).
 - **Ce qui n'est pas déduit** : paliers d'heures supplémentaires, plage de nuit et autres valeurs absentes des bulletins (aucun taux
   légal codé en dur) ; le profil reste à compléter.
+- **PDF multi-contrats** (toutes les missions d'une agence, avenants) : les pages sont regroupées par numéro de contrat ou de
+  mission (« Contrat de mission n° … », « N° de contrat : … », « Référence du contrat … ») ; sans numéro nulle part, une page qui
+  commence par un titre de contrat en ouvre un nouveau. Chaque groupe devient un contrat lu à part (le fichier n'est toujours pas gardé).
+- **Missions d'intérim** : les contrats de mission d'une même agence forment **un seul contrat** « Intérim » (comme les bulletins),
+  du premier début à la dernière fin, et **une mission par contrat de mission** (entreprise utilisatrice, dates, numéro en note),
+  créée à la validation pour y rattacher les pointages. Un même numéro (avenant, renouvellement) prolonge la mission. Plusieurs
+  entreprises utilisatrices : le contrat n'en porte aucune, chaque mission a la sienne. Taux et durée viennent du contrat le plus récent.
+
+### Accès à l'administration depuis son compte
+
+- Un compte personnel peut devenir administrateur sans changer de mot de passe :
+  `npm run admin:create -- --email moi@exemple.fr --garder-mot-de-passe` (rôle SUPER_ADMIN, nouvelle clé TOTP, sessions fermées).
+  Il se connecte ensuite sur la page habituelle `/connexion` : le code à 6 chiffres est demandé après le mot de passe.
+- Lien « Administration » dans la barre latérale (et icône dans l'en-tête mobile), affiché seulement quand le **titulaire réel** de la
+  session est SUPER_ADMIN (pas pendant « se connecter en tant que »). Lien « Mon espace » dans l'administration.
+- Comme avant, les statistiques excluent les comptes administrateurs : les données personnelles de l'admin n'y figurent plus.
+- Formulaire de connexion : il n'est plus remplacé à l'arrivée des paramètres d'URL (seuls `next` et le message attendent),
+  si bien qu'une saisie rapide n'est plus perdue ; e-mail et mot de passe restent remplis quand le code est demandé.
+
+### Administration enrichie
+
+- **Statistiques** (`/admin/statistiques`) : rétention à 30 jours, heures pointées, bulletins par compte, imports en cours,
+  abonnements push, congés, frais ; actifs par jour sur 60 jours ; répartitions (plateformes, contrats par type et statut, pointages
+  par mode de saisie et par nature, bulletins par méthode et état de lecture, libellés non reconnus). Agrégats uniquement,
+  démos et administrateurs exclus. Répartitions en barres horizontales d'une seule couleur avec valeurs écrites (lisibles sans couleur).
+- **Données** (`/admin/donnees/…`) : listes transversales de tous les comptes (bulletins, contrats, imports en attente) avec
+  recherche, filtres, tri et pagination serveur ; chaque liste consultée est journalisée (`VIEW_DATA_LIST`, une ligne par liste et
+  par 10 minutes), le détail s'ouvre depuis la fiche utilisateur (elle-même journalisée).
+
+### Préparation de l'application mobile
+
+- **Plateforme** : chaque jour d'activité enregistre la plateforme de la première visite (`ActivityDay.client`) : `web`, `pwa`
+  (application installée, cookie `vmp_client=pwa` posé quand l'affichage est `standalone`), `ios` ou `android` (en-tête
+  `x-vmp-client: ios/1.2.0` que l'application enverra). Visible dans Statistiques et Application mobile.
+- **`GET /api/app/config`** : JSON public sans donnée personnelle, joignable pendant la maintenance : version du format
+  (`apiVersion`), maintenance, flags choisis, versions minimale et dernière par plateforme, liens des stores, message de mise à jour,
+  annonces actives ; avec l'en-tête client, `updateRequired` / `updateAvailable`. Limité à 120 appels / 10 min par IP.
+- **Réglages** dans `/admin/application` (paramètre `mobile_app`, validé par Zod, journalisé).
+- Pas encore fait (dépend de l'application) : authentification par jeton pour l'API mobile (la session actuelle est un cookie),
+  notifications push natives (APNs / FCM).
 
 ## Limites connues
 
+- **Plateforme** : une seule plateforme par compte et par jour (celle de la première visite).
 - **Import initial** : la lecture des contrats est heuristique (formulations courantes « date de début », « entreprise utilisatrice »,
   « durée hebdomadaire »…) ; un contrat rédigé autrement donne peu de champs, à compléter dans le récapitulatif.
 

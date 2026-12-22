@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LogoMark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -21,7 +21,10 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           </span>
         </Link>
         <AdminNav />
-        <div className="mt-auto hidden lg:block">
+        <Link href="/app" className="mt-3 flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-paper/70 transition-colors hover:bg-paper/10 hover:text-paper lg:mt-auto dark:text-foreground/70 dark:hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> Mon espace
+        </Link>
+        <div className="hidden lg:block">
           <ThemeToggle />
         </div>
       </aside>

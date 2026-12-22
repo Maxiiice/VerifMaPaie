@@ -13,9 +13,10 @@ const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdmin = pathname.startsWith("/admin");
-  const isAuthApi = pathname.startsWith("/api/auth");
+  // Authentification et configuration de l'application mobile : joignables pendant la maintenance
+  const bypass = pathname.startsWith("/api/auth") || pathname === "/api/app/config";
 
-  if (!isAdmin && !isAuthApi && pathname !== "/maintenance") {
+  if (!isAdmin && !bypass && pathname !== "/maintenance") {
     const maintenance = await getMaintenance().catch(() => ({ enabled: false, message: "" }));
     if (maintenance.enabled) {
       if (pathname.startsWith("/api/")) return NextResponse.json({ error: "maintenance" }, { status: 503 });

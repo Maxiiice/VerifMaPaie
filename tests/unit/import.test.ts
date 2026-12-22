@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyDocument, employerKey, parseContractText, payslipFacts, splitPayslipPages } from "@/lib/import/documents";
+import { classifyDocument, contractNumberOf, employerKey, parseContractText, payslipFacts, splitContractPages, splitPayslipPages } from "@/lib/import/documents";
 import { emptyProfileParams } from "@/lib/payroll/profile-schema";
 import { DEFAULT_SYNONYMS } from "@/lib/payslip/codes";
 import { parsePayslipText } from "@/lib/payslip/parse";
@@ -54,6 +54,7 @@ describe("lecture d'un contrat", () => {
       weeklyHours: 35,
       hourlyRate: 12.5,
       monthlySalary: null,
+      contractNumber: null,
     });
   });
 
@@ -193,5 +194,66 @@ Impôt sur le revenu prélevé à la source 0,00 0,00 0,00`,
     // Deux CSG distinctes dans le profil, chacune avec son taux
     const profile = linesToProfile(p.lines, p.totals, emptyProfileParams());
     expect(profile.contributions.map((c) => c.employeeRate)).toEqual([6.8, 2.9]);
+  });
+});
+
+describe("PDF regroupant plusieurs contrats", () => {
+  const mission = (n: string, client: string, start: string, end: string) => `CONTRAT DE MISSION N° ${n}
+Entreprise de travail temporaire : Agence Rapide Intérim SAS, SIRET 123 456 789 00012
+Entreprise utilisatrice : ${client}
+Date de début de mission : ${start}
+Date de fin de mission : ${end}
+Durée hebdomadaire : 35 heures
+Taux horaire brut : 12,50 €`;
+
+  it("numéro de contrat ou de mission", () => {
+    expect(contractNumberOf("CONTRAT DE MISSION N° 2026-00412\nEntre")).toBe("2026-00412");
+    expect(contractNumberOf("Contrat de travail temporaire numéro : M123456")).toBe("M123456");
+    expect(contractNumberOf("Référence du contrat : CT/26/0098.")).toBe("CT/26/0098");
+    expect(contractNumberOf("N° de mission 778812")).toBe("778812");
+    expect(contractNumberOf("Le contrat nominatif est signé.")).toBeNull();
+    expect(parseContractText(mission("4471", "Logistique du Nord", "02/03/2026", "27/03/2026")).contractNumber).toBe("4471");
+  });
+
+  it("pages regroupées par numéro de contrat", () => {
+    const pages = [
+      mission("4471", "Logistique du Nord", "02/03/2026", "27/03/2026"),
+      "Article 7 — Conditions générales (suite du contrat)",
+      mission("4502", "Entrepôts Vauban", "30/03/2026", "10/04/2026"),
+      "Contrat de mission n° 4502 — page 2 : signatures",
+      mission("4533", "Logistique du Nord", "13/04/2026", "30/04/2026"),
+    ];
+    expect(splitContractPages(pages)).toEqual([[0, 1], [2, 3], [4]]);
+    expect(splitContractPages([CDI, "Article 9 — suite"])).toEqual([[0, 1]]);
+  });
+
+  it("sans numéro : un titre de contrat en tête de page ouvre un nouveau contrat", () => {
+    expect(splitContractPages([MISSION, "Signatures", "CONTRAT DE MISSION — TRAVAIL TEMPORAIRE\nEntreprise utilisatrice : Autre"])).toEqual([[0, 1], [2]]);
+  });
+
+  it("missions d'intérim : un contrat, une mission par contrat de mission", () => {
+    const docs = [
+      ["4471", "Logistique du Nord", "02/03/2026", "27/03/2026"],
+      ["4502", "Entrepôts Vauban", "30/03/2026", "10/04/2026"],
+      ["4533", "Logistique du Nord", "13/04/2026", "30/04/2026"],
+    ].map(([n, c, a, b], i) => ({ docId: `d${i}`, fileName: `m (${i + 1} sur 3).pdf`, guess: parseContractText(mission(n, c, a, b)) }));
+    const { contracts } = buildProposal({ contracts: docs, payslips: [] });
+    expect(contracts).toHaveLength(1);
+    const c = contracts[0];
+    expect(c).toMatchObject({ type: "INTERIM", startDate: "2026-03-02", endDate: "2026-04-30", clientCompany: null, label: "Intérim — Agence Rapide Intérim SAS" });
+    expect(c.missions).toEqual([
+      { label: "Mission chez Logistique du Nord", clientCompany: "Logistique du Nord", startDate: "2026-03-02", endDate: "2026-03-27", contractNumber: "4471" },
+      { label: "Mission chez Entrepôts Vauban", clientCompany: "Entrepôts Vauban", startDate: "2026-03-30", endDate: "2026-04-10", contractNumber: "4502" },
+      { label: "Mission chez Logistique du Nord", clientCompany: "Logistique du Nord", startDate: "2026-04-13", endDate: "2026-04-30", contractNumber: "4533" },
+    ]);
+  });
+
+  it("avenant au même numéro : la mission est prolongée", () => {
+    const a = parseContractText(mission("4471", "Logistique du Nord", "02/03/2026", "27/03/2026"));
+    const b = { ...a, startDate: "2026-03-02", endDate: "2026-04-17" };
+    const { contracts } = buildProposal({ contracts: [{ docId: "a", fileName: "a.pdf", guess: a }, { docId: "b", fileName: "b.pdf", guess: b }], payslips: [] });
+    expect(contracts[0].missions).toHaveLength(1);
+    expect(contracts[0].missions[0].endDate).toBe("2026-04-17");
+    expect(contracts[0].endDate).toBe("2026-04-17");
   });
 });

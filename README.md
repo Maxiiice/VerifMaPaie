@@ -22,7 +22,7 @@ contrats en parallèle.
   - correction manuelle des lignes ;
   - contrôles ligne à ligne, verdict OK / écart / manquant / non paramétré, rapport PDF ;
   - profil de paie prérempli depuis le bulletin ;
-  - import initial : bulletins et contrats des mois passés déposés d'un coup, contrats et profils datés proposés dans un récapitulatif à valider ;
+  - import initial : bulletins et contrats des mois passés déposés d'un coup (un PDF peut en regrouper plusieurs), contrats, missions d'intérim et profils datés proposés dans un récapitulatif à valider ;
   - alerte quand un taux change.
 - **Bonus** :
   - simulateur brut ↔ net ;
@@ -33,8 +33,10 @@ contrats en parallèle.
   - rappels Web Push ;
   - mode démo.
 - **Administration `/admin`** :
-  - accès SUPER_ADMIN avec 2FA TOTP obligatoire ;
-  - tableau de bord ;
+  - accès SUPER_ADMIN avec 2FA TOTP obligatoire, lien « Administration » depuis son propre compte ;
+  - tableau de bord et statistiques détaillées (rétention, plateformes, pointages, lecture des bulletins…) ;
+  - listes transversales de tous les comptes : bulletins, contrats, imports en attente ;
+  - préparation de l'application mobile : versions minimales, liens des stores, `GET /api/app/config` ;
   - gestion des utilisateurs : recherche, filtres, suspension, réinitialisation, suppression, export CSV ;
   - accès direct à toutes les données des comptes, chaque consultation inscrite automatiquement au journal d'audit inaltérable ;
   - « se connecter en tant que » un utilisateur pour modifier ses données (1 h, début et fin journalisés) ;
@@ -78,7 +80,8 @@ Comptes créés par le seed. Le mot de passe de tous ces comptes est `SEED_PASSW
 | `cdd@verifmapaie.test` | salarié en CDD : 2 mois de pointages |
 | `admin@verifmapaie.test` | administrateur : la clé TOTP est affichée par le seed, à ajouter dans une application d'authentification |
 
-Pour créer un vrai administrateur : `npm run admin:create -- --email vous@exemple.fr`.
+Pour créer un vrai administrateur : `npm run admin:create -- --email vous@exemple.fr`. Pour donner les droits d'administration à
+votre propre compte en gardant son mot de passe : ajoutez `--garder-mot-de-passe`, puis connectez-vous sur `/connexion` avec le code.
 
 ## Scripts
 

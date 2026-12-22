@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo, LogoMark } from "@/components/brand/logo";
+import { AdminLink } from "@/components/app/admin-link";
 import { Announcements } from "@/components/app/announcements";
 import { BottomNav, SideNav } from "@/components/app/bottom-nav";
 import { DemoBanner } from "@/components/app/demo-banner";
@@ -27,6 +28,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </Link>
           <SideNav />
           <div className="mt-auto space-y-4">
+            <Suspense fallback={null}>
+              <AdminLink />
+            </Suspense>
             <Suspense fallback={<div className="h-14" />}>
               <UserChip />
             </Suspense>
@@ -38,9 +42,14 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <Link href="/app" aria-label="Accueil de l'application">
               <LogoMark className="size-8" />
             </Link>
-            <Suspense fallback={<div className="h-9" />}>
-              <UserChip compact />
-            </Suspense>
+            <div className="flex items-center gap-1">
+              <Suspense fallback={null}>
+                <AdminLink compact />
+              </Suspense>
+              <Suspense fallback={<div className="h-9" />}>
+                <UserChip compact />
+              </Suspense>
+            </div>
           </header>
           <OfflineBanner />
           <main

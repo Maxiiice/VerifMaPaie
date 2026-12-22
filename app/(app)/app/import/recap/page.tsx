@@ -40,6 +40,7 @@ export default async function ImportRecapPage() {
     weeklyHoursGuessed: c.weeklyHoursGuessed,
     payslipCount: c.payslipIds.length,
     sources: c.sources,
+    missions: c.missions.map((m) => ({ label: m.label, startDate: m.startDate, endDate: m.endDate })),
     versions: c.versions.map((v) => ({ effectiveFrom: v.effectiveFrom, summary: summary(v.params), changes: v.changes })),
   }));
   return (

@@ -1,9 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { io } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { CLIENT_COOKIE, CLIENT_HEADER, platformOf } from "@/lib/client-platform";
 import { todayKey } from "@/lib/time/tz";
 import { readImpersonation } from "./impersonation";
 
@@ -70,9 +72,11 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   const today = todayKey();
   if (!user.lastSeenAt || todayKey(user.lastSeenAt) !== today) {
     const day = new Date(`${today}T00:00:00.000Z`);
+    const [h, c] = await Promise.all([headers(), cookies()]);
+    const client = platformOf(h.get(CLIENT_HEADER), c.get(CLIENT_COOKIE)?.value);
     await Promise.all([
       db.user.update({ where: { id }, data: { lastSeenAt: new Date() } }),
-      db.activityDay.upsert({ where: { userId_day: { userId: id, day } }, create: { userId: id, day }, update: {} }),
+      db.activityDay.upsert({ where: { userId_day: { userId: id, day } }, create: { userId: id, day, client }, update: {} }),
     ]).catch(() => undefined);
   }
   return toCurrent(user);

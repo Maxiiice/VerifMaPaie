@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { decryptString, encryptString } from "@/lib/crypto";
 import { PDFDocument } from "pdf-lib";
-import { classifyDocument, parseContractText, payslipFacts, splitPayslipPages, type ContractGuess, type DocKind, type PayslipFacts } from "@/lib/import/documents";
+import { classifyDocument, parseContractText, payslipFacts, splitContractPages, splitPayslipPages, type ContractGuess, type DocKind, type PayslipFacts } from "@/lib/import/documents";
 import { buildProposal, type ImportContractDoc, type ImportPayslip, type Proposal } from "@/lib/import/proposal";
 import { extractPdfPages, extractText, sniffMime, type Extraction } from "@/lib/payslip/extract";
 import { detectPeriod } from "@/lib/payslip/parse";
@@ -34,19 +34,36 @@ export async function importFile(userId: string, fileName: string, buf: Buffer):
   }
   const kind = extraction.text.trim() ? classifyDocument(extraction.text) : "UNKNOWN";
 
+  // Un PDF peut regrouper plusieurs bulletins ou plusieurs contrats : découpage par numéro.
+  const pages = mime === "application/pdf" && extraction.method === "PDF_TEXT" && kind !== "UNKNOWN" ? await extractPdfPages(buf).catch(() => null) : null;
+
   if (kind === "CONTRACT") {
-    const guess = parseContractText(extraction.text);
-    const doc = await db.importDoc.create({ data: { userId, kind, fileName: name, dataEnc: encryptString(JSON.stringify(guess)) } });
-    const parts = [guess.employerName, guess.startDate && `début ${guess.startDate.split("-").reverse().join("/")}`].filter(Boolean);
-    return { id: doc.id, kind, fileName: name, period: null, detail: parts.length ? `Contrat lu : ${parts.join(", ")}` : "Contrat reconnu, peu d'informations lues" };
+    const groups = pages && pages.length > 1 ? splitContractPages(pages) : [];
+    if (pages && groups.length > 1) {
+      const stem = name.replace(/\.pdf$/i, "");
+      const docs = [];
+      for (const [i, g] of groups.entries()) {
+        const guess = parseContractText(g.map((n) => pages[n]).join("\n"));
+        docs.push(await addContract(userId, `${stem} (${i + 1} sur ${groups.length}).pdf`.slice(0, 200), guess));
+      }
+      const starts = docs.map((d) => d.guess.startDate).filter((x): x is string => !!x).sort();
+      const dmy = (k: string) => k.split("-").reverse().join("/");
+      return {
+        id: docs[0].file.id,
+        kind,
+        fileName: name,
+        period: null,
+        detail: `${docs.length} contrats trouvés dans ce fichier${starts.length ? ` (${dmy(starts[0])} → ${dmy(starts.at(-1)!)})` : ""}`,
+      };
+    }
+    return (await addContract(userId, name, parseContractText(extraction.text))).file;
   }
   if (kind === "UNKNOWN") {
     const doc = await db.importDoc.create({ data: { userId, kind, fileName: name } });
     return { id: doc.id, kind, fileName: name, period: null, detail: "Ni bulletin ni contrat reconnu : document ignoré" };
   }
 
-  // Un PDF peut regrouper plusieurs bulletins : un bulletin enregistré par groupe de pages.
-  const pages = mime === "application/pdf" && extraction.method === "PDF_TEXT" ? await extractPdfPages(buf).catch(() => null) : null;
+  // Plusieurs bulletins : un bulletin enregistré par groupe de pages.
   const groups = pages ? splitPayslipPages(pages) : [];
   if (pages && groups.length > 1) {
     const src = await PDFDocument.load(buf);
@@ -70,6 +87,14 @@ export async function importFile(userId: string, fileName: string, buf: Buffer):
     };
   }
   return addPayslip(userId, name, buf, mime, extraction);
+}
+
+/** D'un contrat, on ne garde que les champs lus (chiffrés), pas le fichier. */
+async function addContract(userId: string, name: string, guess: ContractGuess): Promise<{ file: ImportedFile; guess: ContractGuess }> {
+  const kind = "CONTRACT" as const;
+  const doc = await db.importDoc.create({ data: { userId, kind, fileName: name, dataEnc: encryptString(JSON.stringify(guess)) } });
+  const parts = [guess.employerName, guess.clientCompany && `chez ${guess.clientCompany}`, guess.startDate && `début ${guess.startDate.split("-").reverse().join("/")}`].filter(Boolean);
+  return { guess, file: { id: doc.id, kind, fileName: name, period: null, detail: parts.length ? `Contrat lu : ${parts.join(", ")}` : "Contrat reconnu, peu d'informations lues" } };
 }
 
 async function addPayslip(userId: string, name: string, buf: Buffer, mime: string, extraction: Extraction): Promise<ImportedFile> {

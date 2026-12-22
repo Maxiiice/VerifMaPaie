@@ -427,6 +427,8 @@ model ImportDoc {
 model ActivityDay {
   userId String
   day    DateTime @db.Date
+  /// Plateforme de la première visite du jour : web, pwa (application installée), ios, android
+  client String   @default("web") @db.VarChar(16)
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])

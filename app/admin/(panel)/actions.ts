@@ -11,6 +11,8 @@ import { CONTENT_TAG } from "@/lib/server/content";
 import { requireAdmin } from "@/lib/server/dal";
 import { sendTemplatedEmail } from "@/lib/server/mailer";
 import { invalidateSettings } from "@/lib/server/settings";
+import { MOBILE_SETTING_KEY, mobileSettingsSchema } from "@/lib/server/mobile-app";
+import { compareVersions } from "@/lib/client-platform";
 import { removeStored } from "@/lib/server/storage";
 import { SITE } from "@/lib/site";
 import type { FormState } from "@/lib/validation/auth";
@@ -281,4 +283,32 @@ export async function saveSettingAction(_prev: FormState, fd: FormData): Promise
   await audit(admin, { action: "SYSTEM_SETTING_SAVE", targetType: "SiteSetting", targetId: p.data.key, reason: `Paramètre ${p.data.key}` });
   revalidatePath("/admin/systeme");
   return { ok: true, message: "Paramètre enregistré." };
+}
+
+/* ---------- Application mobile ---------- */
+
+export async function saveMobileSettingsAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const s = (k: string) => String(fd.get(k) ?? "").trim();
+  const p = mobileSettingsSchema.safeParse({
+    ios: { minVersion: s("ios.minVersion"), latestVersion: s("ios.latestVersion"), storeUrl: s("ios.storeUrl") },
+    android: { minVersion: s("android.minVersion"), latestVersion: s("android.latestVersion"), storeUrl: s("android.storeUrl") },
+    updateMessage: s("updateMessage"),
+    publicFlags: fd.getAll("publicFlags").map(String),
+  });
+  if (!p.success) {
+    const fieldErrors: Record<string, string[]> = {};
+    const where = (path: PropertyKey[]) => `${path[0] === "ios" ? "iOS" : path[0] === "android" ? "Android" : "Message"}${path[1] === "minVersion" ? ", version minimale" : path[1] === "latestVersion" ? ", dernière version" : path[1] === "storeUrl" ? ", lien du store" : ""}`;
+    for (const i of p.error.issues) (fieldErrors[i.path.join(".")] ??= []).push(`${where(i.path)} : ${i.message}`);
+    return { fieldErrors };
+  }
+  for (const k of ["ios", "android"] as const) {
+    const { minVersion, latestVersion } = p.data[k];
+    if (minVersion && latestVersion && compareVersions(minVersion, latestVersion) > 0) return { fieldErrors: { [`${k}.minVersion`]: [`${k === "ios" ? "iOS" : "Android"} : la version minimale dépasse la dernière version.`] } };
+  }
+  await db.siteSetting.upsert({ where: { key: MOBILE_SETTING_KEY }, create: { key: MOBILE_SETTING_KEY, value: p.data }, update: { value: p.data } });
+  invalidateSettings();
+  await audit(admin, { action: "SYSTEM_SETTING_SAVE", targetType: "SiteSetting", targetId: MOBILE_SETTING_KEY, reason: "Réglages de l'application mobile" });
+  revalidatePath("/admin/application");
+  return { ok: true, message: "Réglages de l'application enregistrés." };
 }

@@ -10,6 +10,7 @@ import { CONTRACT_LABELS } from "@/lib/site";
 
 type Type = keyof typeof CONTRACT_LABELS;
 export type RecapVersion = { effectiveFrom: string; summary: string[]; changes: string[] };
+export type RecapMission = { label: string; startDate: string; endDate: string | null };
 export type RecapContract = {
   key: string;
   type: Type;
@@ -23,6 +24,7 @@ export type RecapContract = {
   payslipCount: number;
   sources: string[];
   versions: RecapVersion[];
+  missions: RecapMission[];
 };
 
 const selectCls = "h-12 w-full rounded-xl border border-input bg-card px-3 text-base md:h-11 md:text-[0.95rem]";
@@ -72,6 +74,7 @@ export function ImportRecap({ contracts }: { contracts: RecapContract[] }) {
               </h2>
               <p className="text-sm text-muted-foreground">
                 {c.payslipCount} bulletin(s) · {c.versions.length} version(s) de profil de paie
+                {c.missions.length > 0 && ` · ${c.missions.length} mission(s)`}
               </p>
             </div>
             <label className="flex items-center gap-2 text-sm font-medium">
@@ -144,6 +147,22 @@ export function ImportRecap({ contracts }: { contracts: RecapContract[] }) {
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">Aucun bulletin lisible pour ce contrat : le profil de paie restera à remplir.</p>
+              )}
+              {c.missions.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold">Missions lues dans les contrats de mission</h3>
+                  <ul className="grid gap-1.5 text-sm">
+                    {c.missions.map((m, j) => (
+                      <li key={`${m.startDate}-${j}`} className="flex flex-wrap justify-between gap-x-3 rounded-xl bg-muted/50 px-3 py-2">
+                        <span className="font-medium [overflow-wrap:anywhere]">{m.label}</span>
+                        <span className="figures text-muted-foreground">
+                          {dmy(m.startDate)} → {m.endDate ? dmy(m.endDate) : "…"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-muted-foreground">Elles seront créées dans ce contrat ; vous pourrez y rattacher vos pointages.</p>
+                </div>
               )}
               <details className="text-sm text-muted-foreground">
                 <summary className="cursor-pointer">Documents utilisés ({c.sources.length})</summary>

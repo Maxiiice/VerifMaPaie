@@ -96,6 +96,18 @@ export async function validateImportAction(raw: unknown): Promise<ValidateImport
         status: statusFor(e.startDate, e.endDate),
       },
     });
+    if (c.missions.length) {
+      await db.mission.createMany({
+        data: c.missions.map((m) => ({
+          contractId: contract.id,
+          label: m.label,
+          clientCompany: m.clientCompany,
+          startDate: new Date(`${m.startDate}T00:00:00Z`),
+          endDate: m.endDate ? new Date(`${m.endDate}T00:00:00Z`) : null,
+          note: m.contractNumber ? `Contrat de mission n° ${m.contractNumber} (import)` : null,
+        })),
+      });
+    }
     if (c.versions.length) {
       await db.payProfile.createMany({
         data: c.versions.map((v) => ({

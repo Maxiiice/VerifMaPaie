@@ -27,6 +27,8 @@ export type ImportPayslip = {
 export type ImportContractDoc = { docId: string; fileName: string; guess: ContractGuess };
 
 export type ProposedVersion = { effectiveFrom: string; sourcePayslipId: string; params: ProfileParams; changes: string[] };
+/** Mission d'intérim lue dans un contrat de mission (une par contrat de mission). */
+export type ProposedMission = { label: string; clientCompany: string | null; startDate: string; endDate: string | null; contractNumber: string | null };
 export type ProposedContract = {
   key: string;
   label: string;
@@ -41,6 +43,7 @@ export type ProposedContract = {
   sources: string[];
   payslipIds: string[];
   versions: ProposedVersion[];
+  missions: ProposedMission[];
 };
 export type Proposal = { contracts: ProposedContract[]; duplicates: { payslipId: string; fileName: string; period: string }[] };
 
@@ -108,6 +111,24 @@ function groupDocuments(contracts: ImportContractDoc[], payslips: ImportPayslip[
   return groups;
 }
 
+/** Une mission par contrat de mission daté ; un même numéro (avenant, renouvellement) prolonge la mission. */
+function missionsOf(docs: ImportContractDoc[]): ProposedMission[] {
+  const out: ProposedMission[] = [];
+  for (const d of [...docs].sort((a, b) => (a.guess.startDate ?? "").localeCompare(b.guess.startDate ?? ""))) {
+    const g = d.guess;
+    if (!g.startDate) continue;
+    const same = out.find((m) => (g.contractNumber && m.contractNumber === g.contractNumber) || (m.startDate === g.startDate && m.clientCompany === g.clientCompany));
+    if (same) {
+      if (g.endDate && (!same.endDate || g.endDate > same.endDate)) same.endDate = g.endDate;
+      same.clientCompany ??= g.clientCompany;
+      continue;
+    }
+    const label = g.clientCompany ? `Mission chez ${g.clientCompany}` : g.contractNumber ? `Mission n° ${g.contractNumber}` : `Mission du ${g.startDate.split("-").reverse().join("/")}`;
+    out.push({ label: label.slice(0, 160), clientCompany: g.clientCompany?.slice(0, 160) ?? null, startDate: g.startDate, endDate: g.endDate, contractNumber: g.contractNumber ?? null });
+  }
+  return out;
+}
+
 export function buildProposal(input: { contracts: ImportContractDoc[]; payslips: ImportPayslip[] }): Proposal {
   const duplicates: Proposal["duplicates"] = [];
   const contracts: ProposedContract[] = [];
@@ -122,13 +143,19 @@ export function buildProposal(input: { contracts: ImportContractDoc[]; payslips:
     }
     const payslips = [...byPeriod.values()].sort((a, b) => a.period.localeCompare(b.period));
 
+    // Contrat le plus récent : taux et durée ; plusieurs contrats (missions, renouvellements) : du premier début à la dernière fin.
     const doc = [...g.docs].sort((a, b) => (b.guess.startDate ?? "").localeCompare(a.guess.startDate ?? ""))[0]?.guess;
     const type = inferType(g);
+    const missions = type === "INTERIM" ? missionsOf(g.docs) : [];
+    const clients = new Set(missions.map((m) => m.clientCompany).filter(Boolean));
     const employerName = (doc?.employerName ?? g.names[0] ?? "Employeur à préciser").slice(0, 160);
-    const clientCompany = doc?.clientCompany ?? [...payslips].reverse().find((p) => p.facts.clientCompany)?.facts.clientCompany ?? null;
+    const clientCompany = clients.size > 1 ? null : (doc?.clientCompany ?? [...payslips].reverse().find((p) => p.facts.clientCompany)?.facts.clientCompany ?? null);
     const firstPeriod = payslips[0]?.period;
-    const startDate = doc?.startDate ?? (firstPeriod ? `${firstPeriod}-01` : new Date().toISOString().slice(0, 10));
-    const endDate = doc?.endDate ?? null;
+    const starts = g.docs.map((d) => d.guess.startDate).filter((x): x is string => !!x).sort();
+    const ends = g.docs.map((d) => d.guess.endDate).filter((x): x is string => !!x).sort();
+    const openEnded = g.docs.some((d) => d.guess.startDate && !d.guess.endDate && d.guess.type !== "INTERIM");
+    const startDate = starts[0] ?? (firstPeriod ? `${firstPeriod}-01` : new Date().toISOString().slice(0, 10));
+    const endDate = openEnded ? null : (ends.at(-1) ?? null);
     const wh = weeklyHoursOf(g, payslips, type);
 
     // Versions de profil : on part des taux du contrat, puis chaque bulletin met à jour ce qu'il montre.
@@ -161,6 +188,7 @@ export function buildProposal(input: { contracts: ImportContractDoc[]; payslips:
       sources: [...g.docs.map((d) => d.fileName), ...payslips.map((p) => p.fileName)],
       payslipIds: payslips.map((p) => p.payslipId),
       versions,
+      missions,
     });
   }
   contracts.sort((a, b) => a.startDate.localeCompare(b.startDate));

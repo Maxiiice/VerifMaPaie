@@ -41,3 +41,13 @@ export async function logDataView(actor: Pick<CurrentUser, "id" | "email">, targ
   if (recent && JSON.stringify(recent.metadata ?? null) === JSON.stringify(metadata ?? null)) return;
   await audit(actor, { action, targetType: "User", targetId: targetUserId, targetUserId, reason: DIRECT_ACCESS_REASON, metadata });
 }
+
+/** Consultation d'une liste transversale (tous les comptes) : une ligne de journal par liste et par 10 minutes. */
+export async function logListView(actor: Pick<CurrentUser, "id" | "email">, list: string) {
+  const recent = await db.auditLog.findFirst({
+    where: { actorId: actor.id, action: "VIEW_DATA_LIST", targetId: list, createdAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+    select: { id: true },
+  });
+  if (recent) return;
+  await audit(actor, { action: "VIEW_DATA_LIST", targetType: "List", targetId: list, reason: DIRECT_ACCESS_REASON });
+}
