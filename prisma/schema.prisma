@@ -147,6 +147,7 @@ model User {
   leaves            LeaveEntry[]
   activity          ActivityDay[]
   pushSubscriptions PushSubscription[]
+  nativePushTokens  NativePushToken[]
   resetTokens       PasswordResetToken[]
   auditAsActor      AuditLog[]           @relation("AuditActor")
   importDocs        ImportDoc[]
@@ -445,6 +446,20 @@ model PushSubscription {
   auth      String   @db.VarChar(100)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Jeton de notification de l'application mobile (APNs pour iOS, FCM pour Android)
+model NativePushToken {
+  id         String   @id @default(cuid())
+  userId     String
+  platform   String   @db.VarChar(8)
+  token      String   @unique @db.VarChar(255)
+  appVersion String?  @db.VarChar(20)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Journal d'audit : en écriture seule (triggers MySQL bloquant UPDATE/DELETE, cf. migration)

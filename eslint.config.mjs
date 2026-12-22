@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     ".windsurf/**",
     "playwright-report/**",
     "test-results/**",
+    // Application mobile : projets natifs générés et page hors ligne embarquée
+    "mobile/**",
   ]),
 ]);
 

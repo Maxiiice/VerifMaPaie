@@ -73,7 +73,7 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   if (!user.lastSeenAt || todayKey(user.lastSeenAt) !== today) {
     const day = new Date(`${today}T00:00:00.000Z`);
     const [h, c] = await Promise.all([headers(), cookies()]);
-    const client = platformOf(h.get(CLIENT_HEADER), c.get(CLIENT_COOKIE)?.value);
+    const client = platformOf(h.get(CLIENT_HEADER), c.get(CLIENT_COOKIE)?.value, h.get("user-agent"));
     await Promise.all([
       db.user.update({ where: { id }, data: { lastSeenAt: new Date() } }),
       db.activityDay.upsert({ where: { userId_day: { userId: id, day } }, create: { userId: id, day, client }, update: {} }),

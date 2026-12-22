@@ -88,7 +88,7 @@ export default async function MobileAppPage() {
               <span className="figures">{APP_CONFIG_API_VERSION}</span>.
             </p>
             <p>
-              L&apos;application envoie l&apos;en-tête <code className="rounded bg-muted px-1.5 py-0.5">{CLIENT_HEADER}: ios/1.2.0</code> (ou <code>android/…</code>) sur toutes ses requêtes :
+              L&apos;application ajoute <code className="rounded bg-muted px-1.5 py-0.5">VerifMaPaieApp/ios/1.2.0</code> (ou <code>android/…</code>) à son agent utilisateur ; un autre client peut envoyer l&apos;en-tête <code className="rounded bg-muted px-1.5 py-0.5">{CLIENT_HEADER}: ios/1.2.0</code> :
               la réponse indique alors si une mise à jour est obligatoire, et les statistiques comptent la plateforme.
             </p>
             <p>La PWA installée sur l&apos;écran d&apos;accueil est déjà comptée à part (« Application installée »).</p>

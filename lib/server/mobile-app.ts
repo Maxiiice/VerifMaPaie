@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { compareVersions, parseClientHeader } from "@/lib/client-platform";
 import { KNOWN_FLAGS, type KnownFlag } from "@/lib/flags";
 import { flag, getMaintenance, getSetting } from "./settings";
+import { nativePushConfigured } from "@/lib/push/native";
 
 /**
  * Préparation de l'application mobile (iOS / Android) : réglages gérés depuis /admin/application,
@@ -58,6 +59,8 @@ export async function appConfig(clientHeader: string | null) {
     serverTime: now.toISOString(),
     maintenance: { enabled: maintenance.enabled, message: maintenance.enabled ? maintenance.message : "" },
     flags,
+    // Notifications de l'application configurées sur ce serveur (clés APNs / FCM présentes)
+    nativePush: nativePushConfigured(),
     platforms: {
       ios: { minVersion: settings.ios.minVersion || null, latestVersion: settings.ios.latestVersion || null, storeUrl: settings.ios.storeUrl || null },
       android: { minVersion: settings.android.minVersion || null, latestVersion: settings.android.latestVersion || null, storeUrl: settings.android.storeUrl || null },

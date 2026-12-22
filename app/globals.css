@@ -11,6 +11,14 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Écrans larges et bas (téléphone en paysage, écran extérieur d'un iPhone Duo, pliable fermé en paysage) :
+ * la barre d'onglets passe sur le côté pour garder la hauteur au contenu. Un téléphone classique en
+ * portrait (même petit, 375 × 667) et une tablette en portrait gardent la barre du bas.
+ */
+@custom-variant rail (@media (max-width: 1023.98px) and (max-height: 720px) and (min-aspect-ratio: 3/5));
+@custom-variant not-rail (@media not ((max-width: 1023.98px) and (max-height: 720px) and (min-aspect-ratio: 3/5)));
+
 @theme inline {
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
@@ -278,6 +286,23 @@
   .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
   .pt-safe { padding-top: env(safe-area-inset-top); }
   .touch-target { min-height: 48px; min-width: 48px; }
+}
+
+/*
+ * Écran plié en deux segments côte à côte (iPhone Duo ou pliable ouvert en livre, quand le moteur web
+ * expose les segments) : navigation et compte dans le segment de gauche, contenu dans celui de droite,
+ * rien sous la charnière. Hors couche Tailwind pour l'emporter sur les classes responsives.
+ */
+@media (horizontal-viewport-segments: 2) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: env(viewport-segment-width 0 0) 1fr;
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  .app-shell > .app-aside { display: flex; padding-left: max(env(safe-area-inset-left), 1rem); }
+  .app-shell .app-compact-only { display: none; }
+  .app-shell > .app-content { padding-left: 0; }
+  .app-shell > .app-content > main { padding-bottom: 4rem; }
 }
 
 /* Transitions de page (React <ViewTransition>) */

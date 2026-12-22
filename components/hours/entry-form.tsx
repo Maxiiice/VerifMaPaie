@@ -2,7 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -69,6 +69,21 @@ function EntryFormInner({ contracts, values }: Props) {
   const missions = useMemo(() => contracts.find((c) => c.id === v.contractId)?.missions ?? [], [contracts, v.contractId]);
   const set = <K extends keyof EntryFormValues>(k: K, val: EntryFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
 
+  // Saisie tapée avant que la page soit interactive (réseau ou téléphone lent) : React garde le texte affiché
+  // sans prévenir l'état du formulaire, qui l'écraserait à la frappe suivante. On le reprend une fois prêt.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const patch: Partial<EntryFormValues> = {};
+    for (const k of ["date", "startTime", "endTime"] as const) {
+      const typed = form.querySelector<HTMLInputElement>(`#${k}`)?.value;
+      if (typed && typed !== initial[k]) patch[k] = typed;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronisation unique avec le DOM après hydratation
+    if (Object.keys(patch).length) setV((p) => ({ ...p, ...patch }));
+  }, [initial]);
+
   // Les pages visitées restent en mémoire (Cache Components) : en quittant la page, on repart des valeurs
   // d'origine, pour qu'une nouvelle saisie ne reprenne pas la précédente.
   useLayoutEffect(() => {
@@ -134,7 +149,7 @@ function EntryFormInner({ contracts, values }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5" noValidate>
+    <form ref={formRef} onSubmit={submit} className="grid gap-5" noValidate>
       {(Object.keys(errors).length > 0 || plageError || pauseError) && <FormAlert>Vérifiez les champs signalés.</FormAlert>}
       {contracts.length > 1 && (
         <Field id="contractId" label="Contrat" errors={errors.contractId}>

@@ -44,6 +44,10 @@ contrats en parallèle.
 - **RGPD** :
   - export JSON de toutes les données et suppression du compte ;
   - politique de confidentialité qui détaille l'accès administrateur.
+- **Application iOS et Android** (`mobile/`, Capacitor) :
+  - notifications natives, verrouillage Face ID ou empreinte, partage des fichiers, retour haptique ;
+  - onglets sur le côté en paysage et sur l'écran extérieur de l'iPhone Duo, écrans pliés gérés ;
+  - construction et envoi sur TestFlight par GitHub Actions.
 - **Public** :
   - landing page, guides SEO (`/verifier-fiche-de-paie`, `/calcul-heures-interim`), FAQ, blog ;
   - sitemap, robots, données structurées ;
@@ -115,4 +119,5 @@ tests            unitaires (Vitest) et bout en bout (Playwright)
 
 - [DECISIONS.md](DECISIONS.md) : choix techniques et fonctionnels phase par phase, et limites connues.
 - [DEPLOY.md](DEPLOY.md) : installation sur un VPS (Apache2, PM2, MySQL, cron, sauvegardes).
+- [mobile/README.md](mobile/README.md) : application iOS et Android (construction, notifications, publication).
 - [docs/lighthouse/](docs/lighthouse/README.md) : rapport Lighthouse.

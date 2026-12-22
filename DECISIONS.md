@@ -436,6 +436,51 @@ Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins 
   fichier, pour les bulletins lus automatiquement et jamais corrigés à la main ; les contrôles sont relancés. Les libellés non
   reconnus que le dictionnaire couvre désormais sont marqués résolus (journal `PARSER_REPARSE_ALL`).
 
+### Application iOS et Android (`mobile/`)
+
+- **Capacitor 9, coquille native autour du site** plutôt qu'une réécriture (React Native, Flutter, Swift et Kotlin). Le site repose
+  sur des Server Actions et du rendu serveur. Une application native aurait demandé une API complète et une seconde interface à
+  maintenir. Avec Capacitor, toutes les fonctions (pointage, bulletins, import, administration) sont dans l'application dès le
+  premier jour et chaque mise à jour du site l'est aussi, sans passer par les stores.
+- **Chargement du site distant** (`server.url` = `VMP_APP_URL`/app). La documentation de Capacitor réserve cette option au
+  développement : elle est assumée ici, avec une page hors ligne embarquée (`server.errorPath`).
+- **Fonctions natives** pour que l'application apporte plus qu'un signet (règle 4.2 de l'App Store) :
+  - notifications APNs et FCM ;
+  - verrouillage biométrique ;
+  - feuille de partage pour les fichiers ;
+  - retour haptique ;
+  - retour arrière natif ;
+  - mise à jour obligatoire.
+- **Reconnaissance** : par l'agent utilisateur `VerifMaPaieApp/<plateforme>/<version>` (`appendUserAgent`), car une vue web
+  ne peut pas ajouter d'en-tête à ses navigations. L'en-tête `x-vmp-client` reste accepté pour un autre client.
+- **Notifications sans SDK serveur** :
+  - APNs en HTTP/2 avec un jeton ES256 ;
+  - FCM HTTP v1 avec un compte de service (JWT RS256) ;
+  - signatures faites avec `node:crypto` (`lib/push/native.ts`) ;
+  - jetons des appareils dans `NativePushToken` ; ceux qu'Apple ou Google déclarent périmés sont supprimés à l'envoi ;
+  - sans clés configurées, rien ne part et le réglage l'indique.
+- **Fichiers** : la vue web ne sait pas enregistrer un téléchargement. Les liens `download` ou `target=_blank` du même site sont
+  récupérés avec la session, écrits dans le cache de l'application puis proposés dans la feuille de partage.
+- **Verrouillage** :
+  - réglage propre à l'appareil, activé seulement après une vérification réussie ;
+  - l'écran se couvre dès la mise en arrière-plan ;
+  - nouvelle vérification après 30 s d'absence ;
+  - repli sur le code de l'appareil.
+- **Tailles d'écran, iPhone Duo et pliables** (HIG « Designing for iPhone Duo ») :
+  - écran large et bas (`max-width 1023px`, `max-height 720px`, rapport ≥ 3/5) : les onglets passent sur le côté, dans le même
+    ordre, avec symbole et libellé. C'est le cas d'un téléphone en paysage et de l'écran extérieur de l'iPhone Duo ;
+  - un petit téléphone en portrait (375 × 667) garde la barre du bas ;
+  - écran intérieur, pliable ouvert ou tablette : mise en page existante (barre du bas, ou barre latérale à partir de 1024 px) ;
+  - écran en deux segments horizontaux (`horizontal-viewport-segments: 2`) : navigation dans le segment de gauche, contenu dans
+    celui de droite, écart égal à la charnière ;
+  - les bandes « safe area » gauche et droite sont respectées ;
+  - les dimensions exactes de l'iPhone Duo n'ont pas pu être vérifiées ici : les seuils sont des choix, à ajuster dans
+    `app/globals.css` (variante `rail`).
+- **CI** : `.github/workflows/mobile.yml` construit l'APK de test et compile iOS sur un Mac GitHub. Si les secrets sont présents,
+  elle signe le bundle Google Play et envoie la build sur TestFlight (clé d'API App Store Connect, signature automatique).
+- **Projets natifs versionnés** (`mobile/android`, `mobile/ios`), comme le recommande Capacitor. La configuration copiée
+  (`capacitor.config.json`) et `www/` sont générées et ignorées.
+
 ## Limites connues
 
 - **Plateforme** : une seule plateforme par compte et par jour (celle de la première visite).
@@ -462,5 +507,8 @@ Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins 
 - **E-mails** : sans `SMTP_URL`, ils ne partent pas (affichés dans la console en développement).
 - **Tests sous Windows** : Vitest plante au démarrage (« reading 'config' ») quand on filtre des fichiers ou qu'on le lance depuis
   Git Bash ; la suite complète lancée depuis PowerShell fonctionne.
+- **Application mobile** : sans réseau, seule la page hors ligne s'affiche au lancement (le site n'est pas embarqué). Une fois
+  une page chargée, le pointage hors ligne du site fonctionne comme dans le navigateur. Sur iOS, la vue web n'a pas de service
+  worker : le cache hors ligne de la PWA n'y existe pas.
 - **Incarnation et appareil** : le chrono et la coupure en cours sont gardés dans le navigateur ; un admin qui incarne un compte depuis
   son propre navigateur partage cet état local.

@@ -1,6 +1,7 @@
 /**
  * Plateforme d'où vient une requête, pour les statistiques d'usage.
- * La future application mobile envoie l'en-tête « x-vmp-client: ios/1.4.0 » (ou android/…) ;
+ * L'application mobile se signale par son agent utilisateur (« … VerifMaPaieApp/ios/1.4.0 ») ; un client natif
+ * peut aussi envoyer l'en-tête « x-vmp-client: ios/1.4.0 » (ou android/…) ;
  * la PWA installée pose le cookie « vmp_client=pwa » ; tout le reste compte comme « web ».
  */
 export type ClientPlatform = "web" | "pwa" | "ios" | "android";
@@ -13,8 +14,18 @@ export function parseClientHeader(value: string | null | undefined): { platform:
   return m ? { platform: m[1].toLowerCase() as "ios" | "android", version: m[2] ?? null } : null;
 }
 
-export function platformOf(header: string | null | undefined, cookie: string | null | undefined): ClientPlatform {
-  return parseClientHeader(header)?.platform ?? (cookie === "pwa" ? "pwa" : "web");
+/** Jeton ajouté à l'agent utilisateur par l'application (capacitor.config.ts : appendUserAgent). */
+const APP_UA = /\bVerifMaPaieApp\/(ios|android)\/(\d{1,3}(?:\.\d{1,4}){0,3})\b/i;
+
+/** Client natif de la requête, au format de l'en-tête (« ios/1.2.0 ») : l'en-tête d'abord, sinon l'agent utilisateur. */
+export function nativeClientOf(header: string | null | undefined, userAgent: string | null | undefined): string | null {
+  if (parseClientHeader(header)) return header!.trim();
+  const m = APP_UA.exec(userAgent ?? "");
+  return m ? `${m[1].toLowerCase()}/${m[2]}` : null;
+}
+
+export function platformOf(header: string | null | undefined, cookie: string | null | undefined, userAgent?: string | null): ClientPlatform {
+  return parseClientHeader(nativeClientOf(header, userAgent))?.platform ?? (cookie === "pwa" ? "pwa" : "web");
 }
 
 /** Compare deux versions « 1.2.10 » : négatif si a < b. */

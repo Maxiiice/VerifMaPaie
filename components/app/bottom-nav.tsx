@@ -12,7 +12,7 @@ function isActive(pathname: string, href: string, exact?: boolean) {
 
 function BottomNavView({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Navigation de l'application" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur-lg lg:hidden">
+    <nav aria-label="Navigation de l'application" className="app-compact-only pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur-lg lg:hidden rail:hidden">
       <ul className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-1.5">
         {NAV_ITEMS.map(({ href, label, Icon, ...rest }) => {
           const active = isActive(pathname, href, "exact" in rest ? rest.exact : false);
@@ -59,6 +59,45 @@ function SideNavView({ pathname }: { pathname: string }) {
         );
       })}
     </nav>
+  );
+}
+
+/** Onglets sur le côté (écrans larges et bas) : symbole et libellé, ordre identique à la barre du bas. */
+function RailNavView({ pathname }: { pathname: string }) {
+  return (
+    <nav aria-label="Navigation de l'application" className="w-full">
+      <ul className="grid gap-1 px-1.5">
+        {NAV_ITEMS.map(({ href, label, Icon, ...rest }) => {
+          const active = isActive(pathname, href, "exact" in rest ? rest.exact : false);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className="group flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] leading-tight font-medium text-muted-foreground aria-[current=page]:text-foreground"
+              >
+                <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-marker text-marker-ink")}>
+                  <Icon className="size-[1.15rem]" aria-hidden />
+                </span>
+                <span className="max-w-full truncate px-0.5">{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function RailNavLive() {
+  return <RailNavView pathname={usePathname()} />;
+}
+
+export function RailNav() {
+  return (
+    <Suspense fallback={<RailNavView pathname="" />}>
+      <RailNavLive />
+    </Suspense>
   );
 }
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { haptic } from "@/lib/native/platform";
 import { getLocalPause, getLocalTimer, newClientId, setLocalPause, setLocalTimer } from "@/lib/offline/queue";
 import { saveOps } from "@/lib/offline/save";
 import { ENTRY_KIND_LABELS } from "@/lib/site";
@@ -92,6 +93,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   function start() {
     if (!contractId) return toast.error("Créez d'abord un contrat.");
     const timer: RunningTimer = { clientId: newClientId(), start: new Date().toISOString(), contractId, missionId, kind, breakMinutes: 0 };
+    void haptic("success");
     setRunning(timer);
     setNow(Date.now());
     startTransition(async () => {
@@ -103,6 +105,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   /** Pause non payée : le chrono s'arrête, le pointage reste ouvert. */
   function pauseNow() {
     if (!running) return;
+    void haptic("light");
     const p: Pause = { since: new Date().toISOString(), timer: running };
     setRunning(null);
     setPause(p);
@@ -117,6 +120,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
 
   /** Reprise : la durée de la pause s'ajoute à la pause du pointage. */
   function resume(p: Pause) {
+    void haptic("light");
     const at = new Date().toISOString();
     // La pause garde ses vraies heures : retirée exactement de la nuit, du dimanche…
     const timer: RunningTimer = {
@@ -147,6 +151,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   /** Fin de journée : pauses déjà prises + pause indiquée maintenant. */
   function stop(extraBreak: number) {
     if (!running) return;
+    void haptic("success");
     const end = new Date();
     const duration = (end.getTime() - Date.parse(running.start)) / 60000;
     const brk = Math.min((running.breakMinutes ?? 0) + extraBreak, 720, Math.max(0, Math.floor(duration) - 1));
