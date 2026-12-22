@@ -63,6 +63,8 @@ export type PeriodCounters = {
   daysWorked: number;
   /** HS non classables faute de seuils paramétrés */
   overtimeUnconfigured: boolean;
+  /** Plage de nuit absente du profil : seules les heures marquées « Nuit » sont comptées */
+  nightUnconfigured?: boolean;
 };
 
 type Piece = { date: string; start: number; end: number; minutes: number; kind: EntryKind; entryId: string };
@@ -240,6 +242,7 @@ export function aggregate(days: Map<string, DaySummary>, rules: TimeRules, from:
     onCallMinutes: 0,
     daysWorked: 0,
     overtimeUnconfigured: tiers.length === 0,
+    nightUnconfigured: !rules.nightWindow,
   };
   for (const d of days.values()) {
     if (compareKeys(d.date, from) < 0 || compareKeys(d.date, to) > 0) continue;

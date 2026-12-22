@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatDuration, minutesToDecimalHours } from "@/lib/format";
 import type { PeriodCounters } from "@/lib/time/compute";
 import { cn } from "cn";
@@ -17,7 +18,7 @@ function Row({ label, minutes, accent, hint }: { label: string; minutes: number;
   );
 }
 
-export function CountersPanel({ counters, title }: { counters: PeriodCounters; title?: string }) {
+export function CountersPanel({ counters, title, profileHref }: { counters: PeriodCounters; title?: string; profileHref?: string }) {
   return (
     <section className="rounded-3xl border bg-card p-5 shadow-card" aria-label={title ?? "Compteurs"}>
       {title && <h3 className="mb-2 font-display text-lg font-semibold">{title}</h3>}
@@ -39,6 +40,18 @@ export function CountersPanel({ counters, title }: { counters: PeriodCounters; t
           </p>
         )}
         <Row label="Dont heures de nuit" minutes={counters.nightMinutes} />
+        {counters.nightUnconfigured && (
+          <p className="py-2.5 text-xs text-muted-foreground">
+            Plage de nuit non paramétrée : les heures de nuit ne sont pas comptées automatiquement (seuls les pointages marqués « Nuit »).{" "}
+            {profileHref ? (
+              <Link href={profileHref} className="font-medium text-foreground underline underline-offset-4">
+                Renseigner la plage de nuit
+              </Link>
+            ) : (
+              "Renseignez-la dans le profil de paie du contrat."
+            )}
+          </p>
+        )}
         <Row label="Dont dimanche" minutes={counters.sundayMinutes} />
         <Row label="Dont jours fériés" minutes={counters.holidayMinutes} />
         <Row label="Astreinte" minutes={counters.onCallMinutes} hint="hors temps de travail effectif" />

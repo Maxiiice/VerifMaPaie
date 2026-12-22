@@ -201,6 +201,15 @@ export function ProfileEditor({
       )}
 
       <Section title="Majorations et astreinte">
+        {!p.nightWindow && (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Sans plage de nuit, les heures de nuit ne sont pas détectées. Elle figure dans votre contrat ou votre convention collective ; à
+            défaut d&apos;accord, le Code du travail retient 21 h – 6 h.{" "}
+            <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => set("nightWindow", { start: "21:00", end: "06:00" })}>
+              Utiliser 21:00 – 06:00
+            </button>
+          </p>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">

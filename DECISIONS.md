@@ -303,18 +303,22 @@ Les limites connues sont regroupées à la fin.
 
 ## Évolutions après la phase 6
 
-### Pointage : journée coupée
+### Pointage : coupure = pause non payée
 
-- **Une coupure = deux pointages** : chaque plage (avant et après la coupure) est un `TimeEntry` distinct avec ses vraies heures.
-  Le moteur découpe déjà chaque pointage par jour de Paris : nuit, dimanche, jours fériés et heures supplémentaires restent
-  calculés sur le bon créneau, sans nouveau modèle de données.
-- **Chrono** : bouton « Coupure (je dépointe) » qui clôt la plage en cours sans pause ; l'état « en coupure » (contrat, mission,
-  type, heure) est gardé sur l'appareil (IndexedDB, clé `pause`). « Je reprends » ouvre une nouvelle plage avec les mêmes
-  réglages, « Ma journée est finie » efface l'état. Si l'envoi de la clôture est interrompu (appli fermée juste après), il est
-  renvoyé au chargement suivant.
-- **Saisie manuelle** : plusieurs plages par jour (« Ajouter une coupure », 6 au plus), chacune avec sa pause. Une plage qui
-  commence avant la fin de la précédente passe au lendemain si la reprise a lieu dans les 8 heures (poste de nuit) ; sinon
-  c'est un chevauchement refusé (`lib/time/shifts.ts`, testé). En modification, la première plage garde l'identifiant du pointage.
+- **Revu à la demande de l'utilisateur** (la première version créait une seconde plage) : une coupure est une **pause non payée**,
+  déduite du temps de travail du même pointage. Un poste reste **un seul pointage** (début, fin, pause), même s'il passe minuit.
+- **Saisie manuelle** : une seule plage, champ « Pause non payée (minutes) ». Une fin plus tôt que le début = fin le lendemain.
+  Le moteur découpe le pointage par jour de Paris (dimanche, férié, nuit restent justes) ; la pause est retirée au prorata.
+- **Chrono** : « Pause non payée (je dépointe) » arrête le compteur sans fermer le pointage (pause gardée sur l'appareil,
+  IndexedDB) ; « Je reprends » ajoute la durée de la pause à celle du pointage ; « Ma journée est finie » termine le pointage
+  à l'heure du début de la pause. À la fin, la pause indiquée s'ajoute aux pauses déjà prises.
+- **Repos quotidien** : deux pointages qui se touchent (fin à minuit, reprise à minuit) forment une seule journée : plus
+  d'alerte « repos de 0 h ».
+- **Formulaire de saisie vierge** : avec Cache Components, Next garde les pages visitées en mémoire (`<Activity>`) ; le
+  formulaire revient à ses valeurs d'origine quand on quitte la page, et repart de zéro pour un autre jour.
+- **Heures de nuit** : sans plage de nuit dans le profil, elles ne sont pas détectées (aucune valeur légale codée en dur). Le
+  relevé le signale avec un lien vers le profil ; le profil propose « Utiliser 21:00 – 06:00 » (plage légale à défaut d'accord),
+  à appliquer par l'utilisateur.
 
 ### Administration : accès direct
 

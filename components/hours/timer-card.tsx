@@ -13,11 +13,13 @@ import { cn } from "cn";
 
 type Kind = keyof typeof ENTRY_KIND_LABELS;
 export type TimerContract = { id: string; label: string; missions: { id: string; label: string }[] };
-export type RunningTimer = { clientId: string; start: string; contractId: string; missionId: string | null; kind: Kind };
-/** Coupure : la plage précédente est close, la reprise ouvrira une nouvelle plage avec ses vraies heures. */
-type CloseOp = RunningTimer & { type: "upsertEntry"; end: string; breakMinutes: number; source: "TIMER" };
-/** closeOp : clôture de la plage, renvoyée si l'envoi a été interrompu (appli fermée juste après). */
-type Pause = { since: string; contractId: string; missionId: string | null; kind: Kind; closeOp?: CloseOp };
+/** breakMinutes : pauses non payées déjà prises pendant ce pointage. */
+export type RunningTimer = { clientId: string; start: string; contractId: string; missionId: string | null; kind: Kind; breakMinutes?: number };
+/**
+ * Pause non payée : le pointage reste ouvert ; à la reprise, la durée de la pause s'ajoute à sa pause
+ * (déduite du temps de travail). Gardée sur l'appareil.
+ */
+type Pause = { since: string; timer: RunningTimer };
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
@@ -27,8 +29,8 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
-function elapsedParts(startIso: string, now: number) {
-  const s = Math.max(0, Math.floor((now - Date.parse(startIso)) / 1000));
+function elapsedParts(startIso: string, now: number, breakMinutes = 0) {
+  const s = Math.max(0, Math.floor((now - Date.parse(startIso)) / 1000) - breakMinutes * 60);
   return { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, total: s };
 }
 
@@ -44,16 +46,14 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   const [pause, setPause] = useState<Pause | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // Un chrono démarré hors ligne (ou une coupure en cours) n'existe que localement : on le restaure.
+  // Un chrono démarré hors ligne (ou une pause en cours) n'existe que localement : on le restaure.
   useEffect(() => {
     if (serverRunning) {
       getLocalPause<Pause>()
-        .then(async (p) => {
-          if (p?.closeOp?.clientId !== serverRunning.clientId) return setLocalPause(null);
+        .then((p) => {
+          if (p?.timer?.clientId !== serverRunning.clientId) return setLocalPause(null);
           setRunning(null);
           setPause(p);
-          await saveOps([p.closeOp]);
-          router.refresh();
         })
         .catch(() => undefined);
       return;
@@ -62,10 +62,12 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
       .then(async (t) => {
         if (t) return setRunning(t);
         const p = await getLocalPause<Pause>();
-        if (p) setPause(p);
+        // En ligne, le serveur ne connaît plus ce pointage : il a été terminé ailleurs.
+        if (p?.timer && !navigator.onLine) setPause(p);
+        else if (p) await setLocalPause(null);
       })
       .catch(() => undefined);
-  }, [serverRunning, router]);
+  }, [serverRunning]);
 
   useEffect(() => {
     if (!running) return;
@@ -74,57 +76,79 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   }, [running]);
 
   const missions = useMemo(() => contracts.find((c) => c.id === contractId)?.missions ?? [], [contracts, contractId]);
-  const t = running ? elapsedParts(running.start, now) : null;
+  const t = running ? elapsedParts(running.start, now, running.breakMinutes) : null;
   const progress = t ? Math.min(1, t.total / (10 * 3600)) : 0;
 
-  function start(resume?: Pause) {
-    if (!contractId && !resume) return toast.error("Créez d'abord un contrat.");
-    const timer: RunningTimer = {
-      clientId: newClientId(),
-      start: new Date().toISOString(),
-      contractId: resume?.contractId ?? contractId,
-      missionId: resume ? resume.missionId : missionId,
-      kind: resume?.kind ?? kind,
-    };
+  function save(op: RunningTimer & { end: string | null; breakMinutes: number }, ok: string, offline: string) {
+    return saveOps([{ type: "upsertEntry", ...op, source: "TIMER" }])
+      .then((r) => {
+        if (r.status === "queued") toast(offline);
+        else toast.success(ok);
+      })
+      .catch((e: Error) => toast.error(e.message))
+      .finally(() => router.refresh());
+  }
+
+  function start() {
+    if (!contractId) return toast.error("Créez d'abord un contrat.");
+    const timer: RunningTimer = { clientId: newClientId(), start: new Date().toISOString(), contractId, missionId, kind, breakMinutes: 0 };
+    setRunning(timer);
+    setNow(Date.now());
+    startTransition(async () => {
+      await setLocalTimer(timer);
+      await save({ ...timer, end: null, breakMinutes: 0 }, "C'est parti. Bon courage !", "Hors ligne : début enregistré sur l'appareil.");
+    });
+  }
+
+  /** Pause non payée : le chrono s'arrête, le pointage reste ouvert. */
+  function pauseNow() {
+    if (!running) return;
+    const p: Pause = { since: new Date().toISOString(), timer: running };
+    setRunning(null);
+    setPause(p);
+    startTransition(async () => {
+      await setLocalTimer(null);
+      await setLocalPause(p);
+      toast("Pause : ce temps ne sera pas payé. Appuyez sur « Je reprends » au retour.");
+    });
+  }
+
+  const pausedMinutes = (p: Pause, at = Date.now()) => Math.max(0, Math.round((at - Date.parse(p.since)) / 60000));
+
+  /** Reprise : la durée de la pause s'ajoute à la pause du pointage. */
+  function resume(p: Pause) {
+    const timer: RunningTimer = { ...p.timer, breakMinutes: Math.min(720, (p.timer.breakMinutes ?? 0) + pausedMinutes(p)) };
     setRunning(timer);
     setPause(null);
     setNow(Date.now());
     startTransition(async () => {
       await setLocalPause(null);
       await setLocalTimer(timer);
-      const r = await saveOps([{ type: "upsertEntry", ...timer, end: null, breakMinutes: 0, source: "TIMER" }]).catch((e: Error) => {
-        toast.error(e.message);
-        return null;
-      });
-      if (r?.status === "queued") toast("Hors ligne : début enregistré sur l'appareil.");
-      else if (r) toast.success(resume ? "Reprise enregistrée." : "C'est parti. Bon courage !");
-      router.refresh();
+      await save({ ...timer, end: null, breakMinutes: timer.breakMinutes ?? 0 }, `Reprise : ${pausedMinutes(p)} min de pause déduites.`, "Hors ligne : reprise enregistrée sur l'appareil.");
     });
   }
 
-  /** Fin de plage. Avec cut = true : coupure, une reprise est attendue. */
-  function stop(breakMinutes: number, cut = false) {
+  /** Fin de journée pendant une pause : le pointage se termine au début de la pause. */
+  function endDuringPause(p: Pause) {
+    setPause(null);
+    startTransition(async () => {
+      await setLocalPause(null);
+      const brk = Math.min(p.timer.breakMinutes ?? 0, Math.max(0, Math.floor((Date.parse(p.since) - Date.parse(p.timer.start)) / 60000) - 1));
+      await save({ ...p.timer, end: p.since, breakMinutes: brk }, "Journée enregistrée.", "Hors ligne : fin enregistrée, synchronisation au retour du réseau.");
+    });
+  }
+
+  /** Fin de journée : pauses déjà prises + pause indiquée maintenant. */
+  function stop(extraBreak: number) {
     if (!running) return;
     const end = new Date();
     const duration = (end.getTime() - Date.parse(running.start)) / 60000;
-    const brk = Math.min(breakMinutes, Math.max(0, Math.floor(duration) - 1));
-    const op: CloseOp = { type: "upsertEntry", ...running, end: end.toISOString(), breakMinutes: brk, source: "TIMER" };
-    const nextPause: Pause | null = cut
-      ? { since: op.end, contractId: running.contractId, missionId: running.missionId, kind: running.kind, closeOp: op }
-      : null;
+    const brk = Math.min((running.breakMinutes ?? 0) + extraBreak, 720, Math.max(0, Math.floor(duration) - 1));
     setAskBreak(false);
     setRunning(null);
-    setPause(nextPause);
     startTransition(async () => {
       await setLocalTimer(null);
-      await setLocalPause(nextPause);
-      const r = await saveOps([op]).catch((e: Error) => {
-        toast.error(e.message);
-        return null;
-      });
-      if (r?.status === "queued") toast("Hors ligne : fin enregistrée, synchronisation au retour du réseau.");
-      else if (r) toast.success(cut ? "Coupure : plage enregistrée. Appuyez sur « Je reprends » au retour." : "Journée enregistrée.");
-      router.refresh();
+      await save({ ...running, end: end.toISOString(), breakMinutes: brk }, "Journée enregistrée.", "Hors ligne : fin enregistrée, synchronisation au retour du réseau.");
     });
   }
 
@@ -211,7 +235,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
             </svg>
             <m.button
               type="button"
-              onClick={() => (running ? setAskBreak(true) : start(pause ?? undefined))}
+              onClick={() => (running ? setAskBreak(true) : pause ? resume(pause) : start())}
               disabled={pending}
               whileTap={reduce ? undefined : { scale: 0.94 }}
               aria-label={running ? "Je termine" : pause ? "Je reprends" : "Je commence"}
@@ -248,16 +272,17 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Depuis {new Date(running.start).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} ·{" "}
+                  {running.breakMinutes ? `${running.breakMinutes} min de pause · ` : ""}
                   {contracts.find((c) => c.id === running.contractId)?.label} · {ENTRY_KIND_LABELS[running.kind]}
                 </p>
               </>
             ) : pause ? (
               <>
                 <p className="flex items-center justify-center gap-2 text-lg font-semibold">
-                  <Coffee className="size-5" aria-hidden /> En coupure depuis {hhmm(pause.since)}
+                  <Coffee className="size-5" aria-hidden /> En pause depuis {hhmm(pause.since)}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {contracts.find((c) => c.id === pause.contractId)?.label} · la reprise ouvrira une nouvelle plage.
+                  {contracts.find((c) => c.id === pause.timer.contractId)?.label} · pause non payée, retirée du temps de travail.
                 </p>
               </>
             ) : (
@@ -266,8 +291,8 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
           </div>
 
           {running && (
-            <Button variant="outline" size="lg" className="w-full max-w-xs" disabled={pending} onClick={() => stop(0, true)}>
-              <Coffee aria-hidden /> Coupure (je dépointe)
+            <Button variant="outline" size="lg" className="w-full max-w-xs" disabled={pending} onClick={pauseNow}>
+              <Coffee aria-hidden /> Pause non payée (je dépointe)
             </Button>
           )}
           {pause && !running && (
@@ -275,12 +300,9 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
               variant="ghost"
               className="w-full max-w-xs"
               disabled={pending}
-              onClick={() => {
-                setPause(null);
-                setLocalPause(null).catch(() => undefined);
-              }}
+              onClick={() => endDuringPause(pause)}
             >
-              Ma journée est finie
+              Ma journée est finie (fin à {hhmm(pause.since)})
             </Button>
           )}
         </div>
@@ -299,9 +321,11 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
               onKeyDown={(e) => e.key === "Escape" && setAskBreak(false)}
             >
               <h3 id="break-title" className="text-xl font-semibold">
-                Combien de pause ?
+                {running?.breakMinutes ? "Une autre pause ?" : "Combien de pause ?"}
               </h3>
-              <p className="text-sm text-muted-foreground">Elle sera déduite du temps travaillé.</p>
+              <p className="text-sm text-muted-foreground">
+                Pause non payée, déduite du temps travaillé{running?.breakMinutes ? ` (en plus des ${running.breakMinutes} min déjà prises)` : ""}.
+              </p>
               <div className="mt-4 grid grid-cols-5 gap-2">
                 {BREAK_CHOICES.map((b, i) => (
                   <Button key={b} variant={b === 0 ? "outline" : "secondary"} size="lg" className="px-0" autoFocus={i === 0} onClick={() => stop(b)}>

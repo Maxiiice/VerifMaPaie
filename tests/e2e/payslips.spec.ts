@@ -23,7 +23,7 @@ test("bulletin : dépôt → lecture → écarts → rapport → préremplissage
   await page.goto("/app/heures/nouveau?jour=2026-03-10");
   await page.getByLabel("Début").fill("08:00");
   await page.getByLabel("Fin", { exact: true }).fill("17:00");
-  await page.getByLabel("Pause dans cette plage (minutes)").fill("60");
+  await page.getByLabel("Pause non payée (minutes)").fill("60");
   await page.getByRole("button", { name: "Ajouter le pointage" }).click();
   await expect(page.getByText("08:00 – 17:00")).toBeVisible({ timeout: 20_000 });
 

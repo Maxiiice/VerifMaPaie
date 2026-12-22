@@ -46,13 +46,20 @@ export function computeAlerts(entries: EntryInput[], settings: AlertSettings, no
     }
   }
   const sorted = worked.filter((e) => e.end).sort((a, b) => a.start.getTime() - b.start.getTime());
+  // Une « journée » = pointages enchaînés : même jour de début, ou qui se touchent (poste de nuit saisi en deux fois).
+  let dayStart = sorted[0] ? dayKey(sorted[0].start) : "";
+  let lastEnd = sorted[0]?.end?.getTime() ?? 0;
   for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1];
     const cur = sorted[i];
-    const prevEnd = prev.end!;
-    if (dayKey(prev.start) === dayKey(cur.start)) continue; // même journée : pause, pas repos quotidien
-    const gap = (cur.start.getTime() - prevEnd.getTime()) / 60000;
-    if (gap >= 0 && gap < settings.minDailyRestHours * 60) {
+    const gap = (cur.start.getTime() - lastEnd) / 60000;
+    const sameDay = dayKey(cur.start) === dayStart;
+    if (gap < 1 || sameDay) {
+      lastEnd = Math.max(lastEnd, cur.end!.getTime()); // même journée : pause, pas repos quotidien
+      continue;
+    }
+    dayStart = dayKey(cur.start);
+    lastEnd = cur.end!.getTime();
+    if (gap < settings.minDailyRestHours * 60) {
       alerts.push({
         kind: "DAILY_REST",
         date: dayKey(cur.start),

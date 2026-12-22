@@ -159,4 +159,22 @@ describe("alertes", () => {
     const a = computeAlerts([entry("2026-03-10", "08:00", "12:00"), entry("2026-03-10", "13:00", "17:00")], settings);
     expect(a).toHaveLength(0);
   });
+  it("poste de nuit saisi en deux pointages qui se touchent à minuit : pas d'alerte de repos", () => {
+    const a = computeAlerts([entry("2026-03-10", "19:00", "00:00"), entry("2026-03-11", "00:00", "03:00")], settings);
+    expect(a.filter((x) => x.kind === "DAILY_REST")).toHaveLength(0);
+  });
+});
+
+describe("plage de nuit non paramétrée", () => {
+  it("signalée dans les compteurs", () => {
+    const base = { weeklyContractHours: 35, partTime: false, overtimeTiers: [], complementaryTiers: [], holidayRegion: "STANDARD" as const };
+    const e = [entry("2026-03-10", "19:00", "03:00", 30)];
+    const none = countersForMonth(e, { ...base, nightWindow: null }, 2026, 3);
+    expect(none.counters.nightUnconfigured).toBe(true);
+    expect(none.counters.nightMinutes).toBe(0);
+    expect(none.counters.workedMinutes).toBe(450);
+    const set = countersForMonth(e, { ...base, nightWindow: { start: "21:00", end: "06:00" } }, 2026, 3);
+    expect(set.counters.nightUnconfigured).toBe(false);
+    expect(set.counters.nightMinutes).toBeGreaterThan(300);
+  });
 });

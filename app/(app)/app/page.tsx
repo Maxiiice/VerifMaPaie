@@ -111,6 +111,7 @@ export default async function TodayPage() {
                       contractId: running.contractId,
                       missionId: running.missionId,
                       kind: running.kind,
+                      breakMinutes: running.breakMinutes,
                     }
                   : null
               }

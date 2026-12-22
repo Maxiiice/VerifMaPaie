@@ -113,7 +113,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/app/heures
           {data.perContract.length === 0 ? (
             <p className="rounded-3xl border border-dashed p-6 text-center text-sm text-muted-foreground">Aucun contrat actif ce mois-ci.</p>
           ) : (
-            data.perContract.map((pc) => <CountersPanel key={pc.contract.id} counters={pc.counters} title={`${pc.contract.label} — ${fmt.month(ym.year, ym.month)}`} />)
+            data.perContract.map((pc) => <CountersPanel key={pc.contract.id} counters={pc.counters} profileHref={`/app/contrats/${pc.contract.id}/profil`} title={`${pc.contract.label} — ${fmt.month(ym.year, ym.month)}`} />)
           )}
         </div>
       </div>
