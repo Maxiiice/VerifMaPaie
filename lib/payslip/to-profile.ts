@@ -102,9 +102,18 @@ export function linesToProfile(lines: CheckLine[], totals: PayslipTotals, base: 
   // Cotisations : taux salarial et patronal, nature de l'assiette déduite de la base lue
   const gross = totals.gross;
   const contribIds = new Set(p.contributions.map((c) => c.id));
+  // Une cotisation du profil ne reçoit qu'une ligne par bulletin : libellé identique d'abord, puis le plus ressemblant
+  // (sinon « CSG non imposable » et « CSG/CRDS imposable » se confondraient et leurs taux alterneraient).
+  const used = new Set<string>();
   for (const l of lines.filter((x) => x.code === "CONTRIB" && (x.rate != null || x.employerRate != null))) {
     const n = normalizeLabel(l.rawLabel);
-    const existing = p.contributions.find((c) => labelSimilarity(c.label, l.rawLabel) >= 0.6);
+    const free = p.contributions.filter((c) => !used.has(c.id));
+    const existing =
+      free.find((c) => normalizeLabel(c.label) === n) ??
+      free
+        .map((c) => ({ c, score: labelSimilarity(c.label, l.rawLabel) }))
+        .filter((x) => x.score >= 0.6)
+        .sort((a, b) => b.score - a.score)[0]?.c;
     const baseAbs = abs(l.base);
     let baseKind: Contribution["baseKind"] = "GROSS";
     let basePercent: number | null = null;
@@ -117,13 +126,16 @@ export function linesToProfile(lines: CheckLine[], totals: PayslipTotals, base: 
     if (baseKind === "CAPPED" && gross && baseAbs != null && baseAbs < gross - 0.02) p.socialCeilingMonthly = baseAbs;
 
     if (existing) {
+      used.add(existing.id);
       if (l.rate != null) existing.employeeRate = abs(l.rate);
       if (l.employerRate != null) existing.employerRate = abs(l.employerRate);
       continue;
     }
     if (p.contributions.length >= 40) break;
+    const id = uniqueId(slug(l.rawLabel), contribIds);
+    used.add(id);
     p.contributions.push({
-      id: uniqueId(slug(l.rawLabel), contribIds),
+      id,
       label: l.rawLabel.slice(0, 120),
       baseKind,
       basePercent,

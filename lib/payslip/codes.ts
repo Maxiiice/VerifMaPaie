@@ -52,7 +52,29 @@ export const HOUR_CODES: PayslipCode[] = ["BASE_HOURS", "OVERTIME", "COMPLEMENTA
  * Synonymes fournis par défaut (copiés dans la table SynonymEntry au premier usage, puis éditables).
  * Motif simple = « le libellé normalisé contient ce texte » ; le motif le plus long l'emporte.
  */
+/**
+ * Version des synonymes par défaut : quand elle augmente, les synonymes manquants sont ajoutés au
+ * dictionnaire en base (sans toucher à ceux modifiés depuis l'administration).
+ */
+export const DEFAULT_SYNONYMS_VERSION = 2;
+
 export const DEFAULT_SYNONYMS: { pattern: string; code: PayslipCode; isRegex?: boolean }[] = [
+  // v2 — bulletins d'intérim (lignes numérotées « 001 HEURES NORMALES », CET, CSG « imposable à l'impôt sur le revenu »)
+  { pattern: "imposable a l impot sur le revenu", code: "CONTRIB" },
+  { pattern: "dont evolution de la remuneration", code: "IGNORE" },
+  { pattern: "autres contributions dues par l employeur", code: "IGNORE" },
+  { pattern: "complementaire incapacite", code: "CONTRIB" },
+  { pattern: "accidents du travail", code: "CONTRIB" },
+  { pattern: "fin mission", code: "IFM" },
+  { pattern: "conges payes", code: "ICCP" },
+  { pattern: "prise de conges", code: "IGNORE" },
+  { pattern: "mise en cet", code: "IGNORE" },
+  { pattern: "paiement cet", code: "IGNORE" },
+  { pattern: "acompte", code: "IGNORE" },
+  { pattern: "ferie chome", code: "IGNORE" },
+  { pattern: "^(per|cum)$", code: "IGNORE", isRegex: true },
+  { pattern: "complementaire tranche", code: "CONTRIB" },
+  { pattern: "heures formation", code: "BASE_HOURS" },
   // Totaux (motifs longs pour l'emporter sur les lignes de détail)
   { pattern: "salaire brut", code: "TOTAL_GROSS" },
   { pattern: "total brut", code: "TOTAL_GROSS" },

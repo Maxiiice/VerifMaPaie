@@ -51,6 +51,9 @@ export function classifyDocument(text: string): DocKind {
   return "UNKNOWN";
 }
 
+const ADDRESS = /^\d{1,4}(?:\s*(?:bis|ter))?,?\s+(?:rue|avenue|av\.?|bd|boulevard|chemin|place|all[ée]e|route|impasse|quai|cours|zone|za|zi|parc|lieu-dit)\b/i;
+/** En-têtes de tableau et mentions légales répétés en haut des pages extraites. */
+const HEADER_NOISE = /el[ée]ments du revenu|base\s+taux|cotisations\s+val|dans votre int[ée]r[êe]t|pour la d[ée]finition|^brut\b|net a payer|bulletin/i;
 const LEGAL_FORM = /\b(sas|sasu|sarl|eurl|sa|snc|sca|scop|selarl)\b/i;
 const clean = (s: string) =>
   s
@@ -144,12 +147,18 @@ export function parseContractText(text: string): ContractGuess {
 export function payslipFacts(text: string): PayslipFacts {
   const explicit = firstMatch(text, [/(?:employeur|raison sociale|entreprise de travail temporaire)\s*:\s*([^\n]+)/i]);
   let employerName = explicit;
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (!employerName) {
-    const head = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 10);
+    // Raison sociale : la ligne juste au-dessus de la première adresse (« 430 RUE MONGE »).
+    const i = lines.slice(0, 30).findIndex((l, j) => j > 0 && ADDRESS.test(l));
+    const candidate = i > 0 ? lines[i - 1] : null;
+    if (candidate && !HEADER_NOISE.test(candidate) && /[a-zA-Z]{3}/.test(candidate) && candidate.length <= 80) employerName = clean(candidate);
+  }
+  if (!employerName) {
+    const head = lines.filter((l) => !HEADER_NOISE.test(l)).slice(0, 10);
     const byForm = head.find((l) => (LEGAL_FORM.test(l) || /int[ée]rim|travail temporaire/i.test(l)) && !/bulletin|p[ée]riode|salari[ée]/i.test(l));
     const byShape = head.find((l) => !/bulletin|salaire|p[ée]riode|paie|\d{2}[/.-]\d{2}/i.test(l) && /[a-zA-Z]{3}/.test(l) && l.length <= 80);
     employerName = clean(byForm ?? byShape ?? "");
@@ -167,4 +176,23 @@ export function employerKey(name: string | null, siren: string | null): string |
     .replace(/\s+/g, " ")
     .trim();
   return k ? `nom:${k}` : null;
+}
+
+/**
+ * Un PDF peut contenir plusieurs bulletins à la suite (export annuel d'une agence d'intérim).
+ * Les pages sont regroupées par numéro de bulletin ; une page sans numéro suit la précédente.
+ * Renvoie un seul groupe si le document ne contient qu'un bulletin.
+ */
+export function splitPayslipPages(pages: string[]): number[][] {
+  const NUM = /bulletin de (?:paie|salaire)\s*(?:n(?:°|o|um[ée]ro)\.?)\s*:?\s*(\d[\d -]{2,}\d)/i;
+  const groups: { key: string | null; pages: number[] }[] = [];
+  pages.forEach((text, i) => {
+    const key = NUM.exec(text)?.[1].replace(/\s+/g, " ") ?? null;
+    const last = groups.at(-1);
+    if (last && (key === null || key === last.key || last.key === null)) {
+      last.pages.push(i);
+      last.key ??= key;
+    } else groups.push({ key, pages: [i] });
+  });
+  return groups.map((g) => g.pages);
 }

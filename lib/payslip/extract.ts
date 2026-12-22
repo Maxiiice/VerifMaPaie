@@ -59,3 +59,16 @@ export async function extractText(buf: Buffer, mime: string): Promise<Extraction
   }
   return { text: await ocr([buf]), method: "OCR" };
 }
+
+/** Texte de chaque page d'un PDF (sans OCR) ; null si le PDF n'a pas de couche texte exploitable. */
+export async function extractPdfPages(buf: Buffer): Promise<string[] | null> {
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: new Uint8Array(buf) });
+  try {
+    const res = await parser.getText({ pageJoiner: "" });
+    if (res.text.replace(/\s+/g, "").length < MIN_TEXT) return null;
+    return res.pages.map((pg) => pg.text);
+  } finally {
+    await parser.destroy();
+  }
+}

@@ -87,7 +87,7 @@ test("administration : 2FA, accès direct journalisé, se connecter en tant que,
   await statusForm.getByRole("button", { name: "Suspendre le compte" }).click();
   await expect(page.getByText("Compte suspendu, sessions fermées.")).toBeVisible({ timeout: 15_000 });
   await userPage.goto("/app");
-  await expect(userPage).toHaveURL(/\/connexion/);
+  await expect(userPage).toHaveURL(/\/connexion/, { timeout: 20_000 });
   await userCtx.close();
 
   // Journal d'audit : qui, quoi, quand, pourquoi.

@@ -120,7 +120,8 @@ function tokenize(cellOrWord: string): Tok | null {
 
 /** Sépare libellé et colonnes numériques d'une ligne de texte. */
 export function splitLine(raw: string): { label: string; nums: Tok[] } {
-  const line = raw.replace(/\u00a0|\u202f/g, " ").trim();
+  // « Pour info -> 109,990 13,54 » (valorisation informative des heures sup) : hors colonnes de la ligne
+  const line = raw.replace(/\u00a0|\u202f/g, " ").replace(/\s*pour info\s*-*>?.*$/i, "").trim();
   if (line.includes("\t")) {
     const cells = line.split("\t").map((c) => c.trim()).filter(Boolean);
     const labelParts: string[] = [];
@@ -219,6 +220,9 @@ const MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet",
 
 /** Mois de paie détecté dans le texte (« Période du 01/03/2026 au 31/03/2026 », « Mars 2026 »). */
 export function detectPeriod(text: string): string | null {
+  // Plusieurs périodes (intérim : une par mission, « rappel période antérieure ») : la plus récente est le mois de paie.
+  const ranges = [...text.matchAll(/p[ée]riode du\s*(\d{2})[/.-](\d{2})[/.-](\d{4})/gi)].map((m) => `${m[3]}-${m[2]}`);
+  if (ranges.length) return ranges.sort().at(-1)!;
   const range = text.match(/(?:du|periode|période)[^\d]{0,20}(\d{2})[/.-](\d{2})[/.-](\d{4})/i);
   if (range) return `${range[3]}-${range[2]}`;
   const norm = normalizeLabel(text);

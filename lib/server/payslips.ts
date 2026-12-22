@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { decryptString, encryptString } from "@/lib/crypto";
 import { fmt } from "@/lib/format";
 import { checkPayslip, type CheckLine } from "@/lib/payslip/check";
-import { DEFAULT_SYNONYMS } from "@/lib/payslip/codes";
+import { DEFAULT_SYNONYMS, DEFAULT_SYNONYMS_VERSION } from "@/lib/payslip/codes";
 import { extractText, type Extraction } from "@/lib/payslip/extract";
 import { parsePayslipText, type PayslipTotals, type SynonymRule } from "@/lib/payslip/parse";
 import { expectedForContract } from "./payroll";
@@ -38,14 +38,24 @@ export function payslipTotals(p: Payslip): PayslipTotals {
   };
 }
 
-/** Dictionnaire de synonymes ; les synonymes par défaut sont copiés en base au premier usage. */
+const SYNONYMS_VERSION_KEY = "synonyms_defaults_version";
+
+/**
+ * Dictionnaire de synonymes. Les synonymes par défaut sont copiés en base au premier usage, puis à
+ * chaque nouvelle version de la liste : seuls les manquants sont ajoutés (les synonymes désactivés ou
+ * modifiés dans l'administration restent tels quels).
+ */
 export async function getSynonymRules(): Promise<SynonymRule[]> {
-  let rows = await db.synonymEntry.findMany({ where: { active: true }, select: { pattern: true, code: true, isRegex: true } });
-  if (rows.length === 0 && (await db.synonymEntry.count()) === 0) {
+  const stored = await db.siteSetting.findUnique({ where: { key: SYNONYMS_VERSION_KEY } });
+  if (Number(stored?.value ?? 0) < DEFAULT_SYNONYMS_VERSION) {
     await db.synonymEntry.createMany({ data: DEFAULT_SYNONYMS.map((s) => ({ pattern: s.pattern, code: s.code, isRegex: !!s.isRegex })), skipDuplicates: true });
-    rows = await db.synonymEntry.findMany({ where: { active: true }, select: { pattern: true, code: true, isRegex: true } });
+    await db.siteSetting.upsert({
+      where: { key: SYNONYMS_VERSION_KEY },
+      create: { key: SYNONYMS_VERSION_KEY, value: DEFAULT_SYNONYMS_VERSION },
+      update: { value: DEFAULT_SYNONYMS_VERSION },
+    });
   }
-  return rows;
+  return db.synonymEntry.findMany({ where: { active: true }, select: { pattern: true, code: true, isRegex: true } });
 }
 
 async function recordUnrecognized(labels: string[]) {

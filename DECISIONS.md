@@ -353,6 +353,16 @@ Les limites connues sont regroupées à la fin.
 - **Récapitulatif à valider** : chaque contrat proposé est modifiable (nom, type, employeur, entreprise utilisatrice, dates, durée) ou
   peut être écarté. À la validation, la proposition est **recalculée côté serveur** (seuls les champs du contrat viennent du navigateur),
   puis contrats et profils sont créés, les bulletins rattachés et contrôlés, l'onboarding marqué terminé.
+- **PDF multi-bulletins** (export annuel d'agence d'intérim) : les pages sont regroupées par numéro de bulletin
+  (« BULLETIN DE PAIE numéro … ») et chaque groupe devient un bulletin à part (sous-PDF créé avec pdf-lib).
+- **Format intérim à missions multiples** : le mois de paie est la plus récente des « Période du … » (un « rappel période
+  antérieure » peut venir en premier) ; « Pour info -> » des heures sup est écarté des colonnes ; l'employeur est la ligne
+  au-dessus de la première adresse ; en intérim, la durée proposée est 35 h (à vérifier).
+- **Synonymes v2** (IFM abrégée, congés payés, CET, acompte, CSG « imposable à l'impôt sur le revenu »…) : la liste par défaut
+  est versionnée ; à chaque nouvelle version, les synonymes manquants sont ajoutés au dictionnaire en base sans toucher à ceux
+  modifiés dans l'administration.
+- **Cotisations du profil** : une ligne de bulletin est rapprochée d'abord d'une cotisation au libellé identique, et chaque
+  cotisation ne reçoit qu'une ligne par bulletin (« CSG non imposable » et « CSG/CRDS imposable » restent distinctes).
 - **Ce qui n'est pas déduit** : paliers d'heures supplémentaires, plage de nuit et autres valeurs absentes des bulletins (aucun taux
   légal codé en dur) ; le profil reste à compléter.
 

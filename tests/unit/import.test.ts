@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { classifyDocument, employerKey, parseContractText, payslipFacts } from "@/lib/import/documents";
+import { classifyDocument, employerKey, parseContractText, payslipFacts, splitPayslipPages } from "@/lib/import/documents";
+import { emptyProfileParams } from "@/lib/payroll/profile-schema";
+import { DEFAULT_SYNONYMS } from "@/lib/payslip/codes";
+import { parsePayslipText } from "@/lib/payslip/parse";
+import { linesToProfile } from "@/lib/payslip/to-profile";
 import { buildProposal, type ImportPayslip } from "@/lib/import/proposal";
 import type { CheckLine } from "@/lib/payslip/check";
 
@@ -130,5 +134,64 @@ describe("proposition d'import", () => {
     });
     expect(p.contracts[0].payslipIds).toEqual(["new"]);
     expect(p.duplicates.map((d) => d.payslipId)).toEqual(["old"]);
+  });
+});
+
+describe("bulletins d'agence d'intérim (format à missions multiples)", () => {
+  const page = (num: string, n: number, body: string) => `Eléments du revenu Base Taux Gains Retenues
+BRUT Cotisations Val. hrs. sup. IMPOSABLE Non soumis A déduire GAINS RETENUES Total Employeur
+EXEMPLE INTERIM EMPLOIS
+12 RUE DES TESTS
+40000 VILLE
+Siret : 12345678900012 APE 7820Z
+BULLETIN DE PAIE numéro ${num} Page ${n}
+${body}`;
+
+  it("découpe un PDF multi-bulletins par numéro de bulletin", () => {
+    const pages = [page("2640681 - 102502", 1, "a"), page("2640681 - 102502", 2, "b"), page("2630511 - 102423", 1, "c"), page("2600928 - 101993", 1, "d")];
+    expect(splitPayslipPages(pages)).toEqual([[0, 1], [2], [3]]);
+    expect(splitPayslipPages(["un seul bulletin", "suite"])).toEqual([[0, 1]]);
+  });
+
+  it("lit l'employeur au-dessus de l'adresse, pas l'en-tête du tableau", () => {
+    expect(payslipFacts(page("1 - 2", 1, ""))).toMatchObject({ employerName: "EXEMPLE INTERIM EMPLOIS", siren: "123456789" });
+  });
+
+  it("reconnaît IFM, congés payés et CSG, et prend le mois de paie le plus récent", () => {
+    const text = page(
+      "1 - 2",
+      1,
+      `Rappel période antérieure
+Période du 22/12/2025 au 28/12/2025 Contrat X/1
+002 HEURES SUP TAUX 1 1,60 15,01 24,02 Pour info -> 125,000 24,02
+Période du 01/01/2026 au 04/01/2026 Contrat X/2
+001 HEURES NORMALES 6,50 12,13 78,85
+390 INDEMN. FIN MISSION 586,72 10,00 58,67
+399 CONGES PAYES 645,39 10,00 64,54
+490 Mise en CET 390 586,72 58,67
+315 Prise de CONGES PAYES 5,00 12,13 60,65
+495 Paiement CET 412,74 1,00 412,74
+Total Brut 2170,60
+CSG non imposable à l'impôt sur le revenu 1976,42 6,800 134,39
+CSG/CRDS imposable à l'impôt sur le revenu 1976,42 2,900 57,32
+Impôt sur le revenu prélevé à la source 0,00 0,00 0,00`,
+    );
+    const p = parsePayslipText(text, DEFAULT_SYNONYMS);
+    const code = (label: string) => p.lines.find((l) => l.rawLabel.includes(label))?.code;
+    expect(p.period).toBe("2026-01");
+    expect(code("INDEMN. FIN MISSION")).toBe("IFM");
+    expect(code("399 CONGES PAYES")).toBe("ICCP");
+    expect(code("Prise de CONGES")).toBe("IGNORE");
+    expect(code("Mise en CET")).toBe("IGNORE");
+    expect(code("Paiement CET")).toBe("IGNORE");
+    expect(code("CSG non imposable")).toBe("CONTRIB");
+    expect(code("CSG/CRDS imposable")).toBe("CONTRIB");
+    expect(code("prélevé à la source")).toBe("PAS");
+    const hs = p.lines.find((l) => l.code === "OVERTIME")!;
+    expect([hs.base, hs.rate, hs.amount]).toEqual([1.6, 15.01, 24.02]);
+
+    // Deux CSG distinctes dans le profil, chacune avec son taux
+    const profile = linesToProfile(p.lines, p.totals, emptyProfileParams());
+    expect(profile.contributions.map((c) => c.employeeRate)).toEqual([6.8, 2.9]);
   });
 });

@@ -61,12 +61,17 @@ function inferType(g: Group): ContractType {
   return "CDI";
 }
 
-/** Durée hebdomadaire : contrat, sinon heures de base payées du bulletin le plus récent (÷ 52/12). */
-function weeklyHoursOf(g: Group, payslips: ImportPayslip[]): { hours: number; guessed: boolean } {
+/**
+ * Durée hebdomadaire : celle du contrat ; en intérim, 35 h (les missions changent chaque semaine) ;
+ * sinon heures de base payées du bulletin le plus récent, toutes lignes confondues (÷ 52/12).
+ */
+function weeklyHoursOf(g: Group, payslips: ImportPayslip[], type: ContractType): { hours: number; guessed: boolean } {
   const fromDoc = g.docs.map((d) => d.guess.weeklyHours).find((h) => h != null);
   if (fromDoc != null) return { hours: fromDoc, guessed: false };
+  if (type === "INTERIM") return { hours: 35, guessed: true };
   for (const p of [...payslips].reverse()) {
-    const base = p.lines.find((l) => l.code === "BASE_SALARY" || l.code === "BASE_HOURS")?.base ?? p.totals.hoursPaid;
+    const baseLines = p.lines.filter((l) => (l.code === "BASE_SALARY" || l.code === "BASE_HOURS") && l.base != null);
+    const base = baseLines.length ? baseLines.reduce((t, l) => t + Math.abs(l.base!), 0) : p.totals.hoursPaid;
     if (base != null && Math.abs(base) >= 20) {
       const weekly = Math.round((Math.abs(base) / (52 / 12)) * 2) / 2;
       if (weekly >= 1 && weekly <= 60) return { hours: weekly, guessed: true };
@@ -124,7 +129,7 @@ export function buildProposal(input: { contracts: ImportContractDoc[]; payslips:
     const firstPeriod = payslips[0]?.period;
     const startDate = doc?.startDate ?? (firstPeriod ? `${firstPeriod}-01` : new Date().toISOString().slice(0, 10));
     const endDate = doc?.endDate ?? null;
-    const wh = weeklyHoursOf(g, payslips);
+    const wh = weeklyHoursOf(g, payslips, type);
 
     // Versions de profil : on part des taux du contrat, puis chaque bulletin met à jour ce qu'il montre.
     let current: ProfileParams = emptyProfileParams();
