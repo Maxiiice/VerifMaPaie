@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import type { Palette } from '@/constants/theme';
 
 /** En-tête natif des onglets : grand titre iOS qui se replie au défilement, barre simple sur Android. */
@@ -14,7 +12,5 @@ export function tabStackOptions(t: Palette) {
     headerLargeTitleStyle: { color: t.text },
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: t.background },
-    // Aperçu web : les onglets flottent en haut de la page, le titre passe dessous
-    ...(Platform.OS === 'web' ? { headerStatusBarHeight: 76 } : {}),
   };
 }

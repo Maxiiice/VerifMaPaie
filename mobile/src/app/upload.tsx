@@ -11,6 +11,7 @@ import { Banner, Button, Card, Choice, Loading, Screen, Section, T } from '@/com
 import { Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
+import { dataChanged } from '@/lib/events';
 import { uploadPayslip, type Picked } from '@/lib/files';
 import { monthKeyOf, monthLabel, shiftMonth } from '@/lib/format';
 import { success, warning } from '@/lib/haptics';
@@ -67,6 +68,7 @@ export default function Upload() {
     try {
       const id = await uploadPayslip(file, { contractId: chosen, month });
       success();
+      dataChanged();
       router.dismiss();
       router.navigate({ pathname: '/payslips/[id]', params: { id } });
     } catch (e) {

@@ -8,6 +8,7 @@ import { Banner, Button, Choice, Field, Screen, Section, T } from '@/components/
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api, ApiError } from '@/lib/api';
+import { dataChanged } from '@/lib/events';
 import { dayKey } from '@/lib/format';
 import { success, warning } from '@/lib/haptics';
 import type { ContractType } from '@/lib/types';
@@ -54,6 +55,7 @@ export default function ContractScreen() {
         },
       });
       success();
+      dataChanged();
       router.back();
     } catch (e) {
       warning();

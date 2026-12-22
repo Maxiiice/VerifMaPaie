@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
 import { newClientId, syncOps } from '@/lib/api';
+import { dataChanged } from '@/lib/events';
 import { dayKey, duration, timeOf } from '@/lib/format';
 import { success, warning } from '@/lib/haptics';
 import { buildShift, entryDay, type PauseInput } from '@/lib/shift';
@@ -87,6 +88,7 @@ export default function EntryScreen() {
         },
       ]);
       success();
+      dataChanged();
       router.back();
     } catch (e) {
       warning();
@@ -103,6 +105,7 @@ export default function EntryScreen() {
       try {
         await syncOps([{ type: 'deleteEntry', clientId: existing.clientId }]);
         success();
+        dataChanged();
         router.back();
       } catch (e) {
         setError({ message: e instanceof Error ? e.message : 'Suppression impossible.' });

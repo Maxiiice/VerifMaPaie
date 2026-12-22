@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/lib/api';
+import { onDataChanged } from '@/lib/events';
 
 /**
  * Lecture d'une route de l'API : chargée à l'affichage de l'écran, puis à chaque retour dessus
@@ -43,6 +44,9 @@ export function useApi<T>(path: string) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load('auto');
   }, [load]);
+
+  // Enregistrement fait ailleurs (modale, autre onglet)
+  useEffect(() => onDataChanged(() => void load('force')), [load]);
 
   useFocusEffect(
     useCallback(() => {

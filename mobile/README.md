@@ -27,17 +27,19 @@ de texte.
    ```bash
    cd mobile
    npm install          # la première fois
-   npx expo start
+   npm run apercu
    ```
-4. Au choix :
-   - **Sur votre téléphone** : installez **Expo Go** (App Store / Play Store, version compatible SDK 58),
-     même Wi-Fi que l'ordinateur, puis scannez le QR code affiché dans le terminal (appareil photo sur
-     iPhone, Expo Go sur Android). L'application appelle automatiquement le serveur de l'ordinateur
-     (`http://<IP de l'ordinateur>:3000`). Si le Wi-Fi bloque : `npx expo start --tunnel`.
-   - **Dans VS Code** : appuyez sur `w` dans le terminal, puis ouvrez `http://localhost:8081` dans le
-     navigateur intégré (`Ctrl+Maj+P` → « Simple Browser: Show »). C'est un aperçu : les sélecteurs
-     d'heure deviennent des champs texte, pas de Face ID ni de notifications.
-   - **Émulateur Android** (Android Studio installé) : appuyez sur `a`.
+4. **Aperçu dans un téléphone, dans VS Code** : `Ctrl+Maj+P` → « Simple Browser: Show » → `http://localhost:8090`.
+   L'application s'affiche dans un cadre d'iPhone ; boutons pour passer en iPhone grand, Android, pliable ouvert ou iPad,
+   tourner l'écran et recharger. C'est la version web de l'application : sélecteurs d'heure en champs texte,
+   pas de Face ID ni de notifications.
+5. **Sur votre téléphone** : installez **Expo Go** (App Store / Play Store, version compatible SDK 58), même Wi-Fi que
+   l'ordinateur, puis scannez le QR code affiché dans le terminal (appareil photo sur iPhone, Expo Go sur Android).
+   L'application appelle automatiquement le serveur de l'ordinateur (`http://<IP de l'ordinateur>:3000`).
+   Si le Wi-Fi bloque : `npx expo start --tunnel`.
+
+Sous PowerShell, si « l'exécution de scripts est désactivée » : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+une fois, ou tapez `npm.cmd` / `npx.cmd`.
 
 Le pare-feu Windows doit laisser passer les ports 3000 et 8081 sur le réseau privé.
 
