@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, FileUp, PenLine, Play, Smartphone, Square } from "lucide-react";
+import { Check, FileUp, PenLine, Play, Smartphone, Square, Files as FilesIcon } from "lucide-react";
 import { ContractForm } from "@/components/contracts/contract-form";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
@@ -59,9 +59,26 @@ export default async function WelcomePage({ searchParams }: PageProps<"/app/bien
       <Stepper current={step} />
 
       {step === 1 && (
+        <Link
+          href="/app/import"
+          className="group mb-4 flex items-center gap-4 rounded-3xl border-2 border-marker bg-card p-5 shadow-card transition-transform hover:-translate-y-0.5"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marker text-marker-ink">
+            <FilesIcon className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">J&apos;ai déjà des bulletins : tout importer d&apos;un coup</span>
+            <span className="block text-sm text-muted-foreground">
+              Recommandé. Déposez vos bulletins et contrats des mois passés : contrats et taux sont remplis automatiquement, vous validez un
+              récapitulatif.
+            </span>
+          </span>
+        </Link>
+      )}
+      {step === 1 && (
         <div className="rounded-3xl border bg-card p-5 shadow-card sm:p-7">
           <p className="mb-5 text-muted-foreground">
-            Intérim, CDI, CDD… Vous pourrez en ajouter d&apos;autres ensuite si vous cumulez plusieurs employeurs.
+            Ou créez votre contrat à la main. Intérim, CDI, CDD… Vous pourrez en ajouter d&apos;autres ensuite si vous cumulez plusieurs employeurs.
           </p>
           <ContractForm submitLabel="Continuer" next="/app/bienvenue?etape=2" values={{ startDate: new Date().toISOString().slice(0, 10) }} />
         </div>

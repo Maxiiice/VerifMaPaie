@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/server/dal";
 import { rateLimit } from "@/lib/server/rate-limit";
+import { listImportDocs } from "@/lib/server/import";
 
 /**
  * Export de toutes les données du compte (droit d'accès et de portabilité, RGPD art. 15 et 20), en JSON.
@@ -12,7 +13,7 @@ export async function GET() {
   if (!user) return new Response("Non connecté", { status: 401 });
   const limit = await rateLimit(`export:${user.id}`, 10, 60 * 60);
   if (!limit.ok) return new Response("Trop d'exports, réessayez plus tard.", { status: 429 });
-  const [account, contracts, entries, expenses, templates, payslips, leaves, activity, devices, adminAccess] = await Promise.all([
+  const [account, contracts, entries, expenses, templates, payslips, leaves, activity, devices, adminAccess, pendingImports] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
       select: { id: true, email: true, name: true, role: true, status: true, createdAt: true, updatedAt: true, onboardedAt: true, lastSeenAt: true, toleranceCents: true, alertSettings: true, reminderTime: true },
@@ -30,6 +31,7 @@ export async function GET() {
     db.activityDay.findMany({ where: { userId: user.id }, select: { day: true } }),
     db.pushSubscription.findMany({ where: { userId: user.id }, select: { createdAt: true } }),
     db.auditLog.findMany({ where: { targetUserId: user.id }, select: { createdAt: true, action: true, reason: true }, orderBy: { createdAt: "asc" } }),
+    listImportDocs(user.id),
   ]);
   const body = JSON.stringify(
     {
@@ -45,6 +47,7 @@ export async function GET() {
       activityDays: activity.map((a) => a.day),
       reminderDevices: devices.length,
       administratorAccess: adminAccess,
+      pendingImports,
     },
     (_k, v) => (typeof v === "bigint" ? v.toString() : v),
     2,

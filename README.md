@@ -10,8 +10,8 @@ contrats en parallèle.
 ## Fonctionnalités
 
 - **Heures** :
-  - chrono « Je commence / Je termine » hors ligne, synchronisé au retour du réseau ;
-  - saisie manuelle et modèles d'horaires ;
+  - chrono « Je commence / Je termine » hors ligne, synchronisé au retour du réseau, avec coupure (« je dépointe », « je reprends ») ;
+  - saisie manuelle en une ou plusieurs plages (journée coupée), et modèles d'horaires ;
   - calendrier et compteurs : heures normales, HS par tranche, complémentaires, nuit, dimanche, jours fériés, astreintes ;
   - alertes de durée du travail ;
   - frais (paniers, kilomètres).
@@ -22,6 +22,7 @@ contrats en parallèle.
   - correction manuelle des lignes ;
   - contrôles ligne à ligne, verdict OK / écart / manquant / non paramétré, rapport PDF ;
   - profil de paie prérempli depuis le bulletin ;
+  - import initial : bulletins et contrats des mois passés déposés d'un coup, contrats et profils datés proposés dans un récapitulatif à valider ;
   - alerte quand un taux change.
 - **Bonus** :
   - simulateur brut ↔ net ;
@@ -35,7 +36,8 @@ contrats en parallèle.
   - accès SUPER_ADMIN avec 2FA TOTP obligatoire ;
   - tableau de bord ;
   - gestion des utilisateurs : recherche, filtres, suspension, réinitialisation, suppression, export CSV ;
-  - accès aux données personnelles **avec motif obligatoire** et journal d'audit inaltérable ;
+  - accès direct à toutes les données des comptes, chaque consultation inscrite automatiquement au journal d'audit inaltérable ;
+  - « se connecter en tant que » un utilisateur pour modifier ses données (1 h, début et fin journalisés) ;
   - contenu (pages SEO et blog, FAQ, annonces, e-mails), dictionnaire du parser, feature flags, maintenance, journal des erreurs.
 - **RGPD** :
   - export JSON de toutes les données et suppression du compte ;

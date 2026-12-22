@@ -4,7 +4,7 @@ import { decryptString, encryptString } from "@/lib/crypto";
 import { fmt } from "@/lib/format";
 import { checkPayslip, type CheckLine } from "@/lib/payslip/check";
 import { DEFAULT_SYNONYMS } from "@/lib/payslip/codes";
-import { extractText } from "@/lib/payslip/extract";
+import { extractText, type Extraction } from "@/lib/payslip/extract";
 import { parsePayslipText, type PayslipTotals, type SynonymRule } from "@/lib/payslip/parse";
 import { expectedForContract } from "./payroll";
 import { getDecrypted } from "./storage";
@@ -58,12 +58,14 @@ async function recordUnrecognized(labels: string[]) {
   }
 }
 
-/** Extraction + parsing d'un bulletin stocké, puis contrôle. `keepPeriod` : mois saisi par l'utilisateur. */
-export async function analyzePayslip(payslipId: string, keepPeriod: boolean): Promise<void> {
+/**
+ * Extraction + parsing d'un bulletin stocké, puis contrôle. `keepPeriod` : mois saisi par l'utilisateur.
+ * `extracted` : texte déjà extrait (import initial), pour ne pas relancer l'OCR.
+ */
+export async function analyzePayslip(payslipId: string, keepPeriod: boolean, extracted?: Extraction): Promise<void> {
   const p = await db.payslip.findUniqueOrThrow({ where: { id: payslipId } });
   try {
-    const file = await getDecrypted(p.fileKey);
-    const { text, method } = await extractText(file, p.mimeType);
+    const { text, method } = extracted ?? (await extractText(await getDecrypted(p.fileKey), p.mimeType));
     const parsed = parsePayslipText(text, await getSynonymRules());
     const t = parsed.totals;
     const needsReview = parsed.lines.length === 0 || t.gross == null || parsed.lines.some((l) => !l.code);

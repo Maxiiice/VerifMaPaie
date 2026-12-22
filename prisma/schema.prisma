@@ -94,6 +94,12 @@ enum LeaveKind {
   RTT
 }
 
+enum ImportKind {
+  PAYSLIP
+  CONTRACT
+  UNKNOWN
+}
+
 enum PageKind {
   SEO
   BLOG
@@ -113,25 +119,25 @@ enum LogLevel {
 }
 
 model User {
-  id               String     @id @default(cuid())
-  email            String     @unique @db.VarChar(191)
-  name             String?    @db.VarChar(120)
-  passwordHash     String     @db.VarChar(100)
-  role             Role       @default(USER)
-  status           UserStatus @default(ACTIVE)
-  sessionVersion   Int        @default(1)
-  totpSecretEnc    String?    @db.VarChar(255)
-  totpEnabled      Boolean    @default(false)
-  isDemo           Boolean    @default(false)
-  onboardedAt      DateTime?
+  id             String     @id @default(cuid())
+  email          String     @unique @db.VarChar(191)
+  name           String?    @db.VarChar(120)
+  passwordHash   String     @db.VarChar(100)
+  role           Role       @default(USER)
+  status         UserStatus @default(ACTIVE)
+  sessionVersion Int        @default(1)
+  totpSecretEnc  String?    @db.VarChar(255)
+  totpEnabled    Boolean    @default(false)
+  isDemo         Boolean    @default(false)
+  onboardedAt    DateTime?
   /// Tolérance des contrôles de bulletin, en centimes (réglable par l'utilisateur)
-  toleranceCents   Int        @default(5)
+  toleranceCents Int        @default(5)
   /// Seuils d'alerte de temps de travail (réglables, valeurs par défaut dans lib/time/limits.ts)
-  alertSettings    Json?
-  reminderTime     String?    @db.VarChar(5)
-  lastSeenAt       DateTime?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  alertSettings  Json?
+  reminderTime   String?    @db.VarChar(5)
+  lastSeenAt     DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   contracts         Contract[]
   entries           TimeEntry[]
@@ -143,6 +149,7 @@ model User {
   pushSubscriptions PushSubscription[]
   resetTokens       PasswordResetToken[]
   auditAsActor      AuditLog[]           @relation("AuditActor")
+  importDocs        ImportDoc[]
 
   @@index([role])
   @@index([status])
@@ -162,20 +169,20 @@ model PasswordResetToken {
 }
 
 model Contract {
-  id             String         @id @default(cuid())
-  userId         String
-  type           ContractType
-  label          String         @db.VarChar(120)
-  employerName   String         @db.VarChar(160)
-  clientCompany  String?        @db.VarChar(160)
-  startDate      DateTime       @db.Date
-  endDate        DateTime?      @db.Date
-  weeklyHours    Decimal        @db.Decimal(5, 2)
-  status         ContractStatus @default(ACTIVE)
-  holidayRegion  HolidayRegion  @default(STANDARD)
-  color          String         @default("ink") @db.VarChar(20)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  userId        String
+  type          ContractType
+  label         String         @db.VarChar(120)
+  employerName  String         @db.VarChar(160)
+  clientCompany String?        @db.VarChar(160)
+  startDate     DateTime       @db.Date
+  endDate       DateTime?      @db.Date
+  weeklyHours   Decimal        @db.Decimal(5, 2)
+  status        ContractStatus @default(ACTIVE)
+  holidayRegion HolidayRegion  @default(STANDARD)
+  color         String         @default("ink") @db.VarChar(20)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   profiles  PayProfile[]
@@ -191,30 +198,30 @@ model Contract {
 
 /// Profil de paie versionné par date d'effet. Les paramètres sont saisis par l'utilisateur.
 model PayProfile {
-  id               String        @id @default(cuid())
-  contractId       String
-  effectiveFrom    DateTime      @db.Date
-  source           ProfileSource @default(MANUAL)
-  sourcePayslipId  String?
-  validatedAt      DateTime?
-  params           Json
-  createdAt        DateTime      @default(now())
-  contract         Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  id              String        @id @default(cuid())
+  contractId      String
+  effectiveFrom   DateTime      @db.Date
+  source          ProfileSource @default(MANUAL)
+  sourcePayslipId String?
+  validatedAt     DateTime?
+  params          Json
+  createdAt       DateTime      @default(now())
+  contract        Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
 
   @@unique([contractId, effectiveFrom])
 }
 
 model Mission {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   contractId    String
-  label         String    @db.VarChar(160)
-  clientCompany String?   @db.VarChar(160)
-  location      String?   @db.VarChar(200)
-  startDate     DateTime  @db.Date
-  endDate       DateTime? @db.Date
-  note          String?   @db.Text
-  createdAt     DateTime  @default(now())
-  contract      Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  label         String      @db.VarChar(160)
+  clientCompany String?     @db.VarChar(160)
+  location      String?     @db.VarChar(200)
+  startDate     DateTime    @db.Date
+  endDate       DateTime?   @db.Date
+  note          String?     @db.Text
+  createdAt     DateTime    @default(now())
+  contract      Contract    @relation(fields: [contractId], references: [id], onDelete: Cascade)
   entries       TimeEntry[]
 
   @@index([contractId])
@@ -283,31 +290,32 @@ model ShiftTemplate {
 }
 
 model Payslip {
-  id               String       @id @default(cuid())
-  userId           String
-  contractId       String?
-  periodMonth      DateTime     @db.Date
-  fileKey          String       @db.VarChar(120)
-  fileName         String       @db.VarChar(200)
-  mimeType         String       @db.VarChar(80)
-  fileSize         Int
+  id           String       @id @default(cuid())
+  userId       String
+  contractId   String?
+  periodMonth  DateTime     @db.Date
+  fileKey      String       @db.VarChar(120)
+  fileName     String       @db.VarChar(200)
+  mimeType     String       @db.VarChar(80)
+  fileSize     Int
   /// Texte extrait, chiffré AES-256-GCM (base64)
-  textEnc          String?      @db.MediumText
-  parseStatus      ParseStatus  @default(PENDING)
-  parseMethod      ParseMethod?
-  parseError       String?      @db.VarChar(500)
-  grossAmount      Decimal?     @db.Decimal(10, 2)
-  netBeforeTax     Decimal?     @db.Decimal(10, 2)
-  withholding      Decimal?     @db.Decimal(10, 2)
-  netPaid          Decimal?     @db.Decimal(10, 2)
-  hoursPaid        Decimal?     @db.Decimal(7, 2)
-  reviewedAt       DateTime?
-  createdAt        DateTime     @default(now())
+  textEnc      String?      @db.MediumText
+  parseStatus  ParseStatus  @default(PENDING)
+  parseMethod  ParseMethod?
+  parseError   String?      @db.VarChar(500)
+  grossAmount  Decimal?     @db.Decimal(10, 2)
+  netBeforeTax Decimal?     @db.Decimal(10, 2)
+  withholding  Decimal?     @db.Decimal(10, 2)
+  netPaid      Decimal?     @db.Decimal(10, 2)
+  hoursPaid    Decimal?     @db.Decimal(7, 2)
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
 
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contract Contract?       @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  lines    PayslipLine[]
-  checks   PayslipCheck[]
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contract  Contract?      @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  lines     PayslipLine[]
+  checks    PayslipCheck[]
+  importDoc ImportDoc?
 
   @@index([userId, periodMonth])
   @@index([parseStatus])
@@ -331,14 +339,14 @@ model PayslipLine {
 }
 
 model PayslipCheck {
-  id         String           @id @default(cuid())
-  payslipId  String
-  score      Int
+  id             String         @id @default(cuid())
+  payslipId      String
+  score          Int
   toleranceCents Int
-  summary    String           @db.VarChar(500)
-  createdAt  DateTime         @default(now())
-  payslip    Payslip          @relation(fields: [payslipId], references: [id], onDelete: Cascade)
-  findings   CheckFinding[]
+  summary        String         @db.VarChar(500)
+  createdAt      DateTime       @default(now())
+  payslip        Payslip        @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  findings       CheckFinding[]
 
   @@index([payslipId])
   @@index([createdAt])
@@ -375,12 +383,12 @@ model SynonymEntry {
 
 /// File des libellés non reconnus (sans donnée personnelle : libellé normalisé uniquement)
 model UnrecognizedLabel {
-  id         String   @id @default(cuid())
-  label      String   @unique @db.VarChar(191)
-  occurrences Int     @default(1)
-  resolved   Boolean  @default(false)
+  id          String   @id @default(cuid())
+  label       String   @unique @db.VarChar(191)
+  occurrences Int      @default(1)
+  resolved    Boolean  @default(false)
   firstSeenAt DateTime @default(now())
-  lastSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
 }
 
 model LeaveEntry {
@@ -397,6 +405,23 @@ model LeaveEntry {
   contract   Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
 
   @@index([userId, kind])
+}
+
+/// Document déposé lors d'un import initial, en attente du récapitulatif à valider.
+/// Les bulletins sont de vrais Payslip ; les contrats ne sont pas conservés, seules les données lues le sont (chiffrées).
+model ImportDoc {
+  id        String     @id @default(cuid())
+  userId    String
+  kind      ImportKind
+  fileName  String     @db.VarChar(200)
+  payslipId String?    @unique
+  /// JSON chiffré AES-256-GCM : employeur, dates, type, taux lus dans le document
+  dataEnc   String?    @db.Text
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payslip   Payslip?   @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model ActivityDay {

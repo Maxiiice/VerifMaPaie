@@ -8,10 +8,10 @@ test("pages publiques SEO, sitemap et robots", async ({ page, request }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Calcul des heures en intérim");
   await page.goto("/faq");
   await page.getByText("Qui peut voir mes bulletins ?").click();
-  await expect(page.getByText("chaque accès est inscrit dans un journal")).toBeVisible();
+  await expect(page.getByText("chaque consultation par un administrateur est inscrite automatiquement")).toBeVisible();
   await page.goto("/confidentialite");
   await expect(page.getByRole("heading", { name: "Accès par un administrateur" })).toBeVisible();
-  await expect(page.getByText("un administrateur doit saisir un motif")).toBeVisible();
+  await expect(page.getByText("ils peuvent consulter toutes les données de votre compte")).toBeVisible();
   await page.goto("/mentions-legales");
   await expect(page.getByText("ne remplacent pas")).toBeVisible();
 

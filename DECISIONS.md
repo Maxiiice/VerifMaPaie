@@ -333,7 +333,33 @@ Les limites connues sont regroupées à la fin.
   une navigation complète, sans page en cache côté client.
 - Politique de confidentialité, FAQ, page d'accueil et « Mon compte » décrivent ce fonctionnement.
 
+### Import initial (`/app/import`)
+
+- **Pour démarrer avec l'historique** : à la première utilisation (carte « tout importer d'un coup » de l'onboarding, aussi depuis
+  « Contrats »), on dépose en une fois les bulletins et contrats des mois passés. Les fichiers partent **un par un** (une action par
+  fichier, limite 12 Mo par requête) avec la progression ; 60 fichiers par envoi, 150 par heure.
+- **Classement** par mots caractéristiques (`lib/import/documents.ts`) : bulletin, contrat ou ignoré. Un bulletin devient un vrai
+  `Payslip` (chiffré, lu, contrôlé), encore rattaché à aucun contrat. D'un contrat, on ne garde que les champs lus (type, employeur,
+  entreprise utilisatrice, SIREN, dates, durée hebdomadaire, taux horaire ou salaire mensuel), chiffrés dans `ImportDoc.dataEnc` ; le
+  fichier n'est pas conservé. Le texte déjà extrait est réutilisé pour l'analyse du bulletin (pas de double OCR).
+- **Proposition** (`lib/import/proposal.ts`, fonction pure testée) :
+  - regroupement par employeur (SIREN, sinon nom normalisé sans forme juridique, sinon ressemblance des noms) ; des bulletins sans
+    employeur lu rejoignent le seul autre employeur s'il n'y en a qu'un ;
+  - type : celui du contrat, sinon IFM → intérim, indemnité de précarité → CDD, « apprenti » → apprenti, sinon CDI ;
+  - durée hebdomadaire : celle du contrat, sinon heures de base du dernier bulletin ÷ (52/12), sinon 35 h, signalée « à vérifier » ;
+  - profils : les bulletins sont lus dans l'ordre chronologique avec `linesToProfile` ; une **nouvelle version** (au 1er du mois) n'est
+    créée que si un taux suivi change, sinon la version en cours récupère les cotisations ou primes nouvellement lues ;
+  - un bulletin par mois et par contrat : en cas de doublon, le dernier déposé est gardé, les autres sont supprimés à la validation.
+- **Récapitulatif à valider** : chaque contrat proposé est modifiable (nom, type, employeur, entreprise utilisatrice, dates, durée) ou
+  peut être écarté. À la validation, la proposition est **recalculée côté serveur** (seuls les champs du contrat viennent du navigateur),
+  puis contrats et profils sont créés, les bulletins rattachés et contrôlés, l'onboarding marqué terminé.
+- **Ce qui n'est pas déduit** : paliers d'heures supplémentaires, plage de nuit et autres valeurs absentes des bulletins (aucun taux
+  légal codé en dur) ; le profil reste à compléter.
+
 ## Limites connues
+
+- **Import initial** : la lecture des contrats est heuristique (formulations courantes « date de début », « entreprise utilisatrice »,
+  « durée hebdomadaire »…) ; un contrat rédigé autrement donne peu de champs, à compléter dans le récapitulatif.
 
 - **Lighthouse mobile** : la performance simulée (4G lente) est de 81 à 90, sous l'objectif de 95, alors que le LCP observé est de 0,74 s.
   Desktop : 99 à 100 sur les 4 axes. L'écart vient surtout du JavaScript de base de Next et React (~180 Ko compressés) intégré au calcul

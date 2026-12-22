@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { CheckCircle2, Files, Plus } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +13,9 @@ export const metadata = { title: "Contrats" };
 
 const STATUS = { ACTIVE: { label: "En cours", v: "ok" }, PLANNED: { label: "À venir", v: "marker" }, ENDED: { label: "Terminé", v: "unset" } } as const;
 
-export default async function ContractsPage() {
+export default async function ContractsPage({ searchParams }: PageProps<"/app/contrats">) {
   const user = await requireUser();
+  const imported = (await searchParams).import === "ok";
   const contracts = await listContracts(user.id);
   return (
     <>
@@ -23,22 +24,43 @@ export default async function ContractsPage() {
         title="Contrats"
         description="Un contrat par employeur ou agence. Chacun a son profil de paie, versionné par date d'effet."
         actions={
-          <Button asChild>
-            <Link href="/app/contrats/nouveau">
-              <Plus aria-hidden /> Nouveau contrat
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/app/import">
+                <Files aria-hidden /> Importer des documents
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/app/contrats/nouveau">
+                <Plus aria-hidden /> Nouveau contrat
+              </Link>
+            </Button>
+          </div>
         }
       />
+      {imported && (
+        <p role="status" className="mb-6 flex items-start gap-2 rounded-2xl border border-ok/40 bg-ok-soft px-4 py-3 text-sm">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
+          <span>
+            Import terminé : contrats et profils de paie créés, bulletins rattachés et contrôlés. Ouvrez un contrat pour compléter son profil (paliers
+            d&apos;heures supplémentaires, plage de nuit…).
+          </span>
+        </p>
+      )}
       {contracts.length === 0 ? (
         <EmptyState
           art="folder"
           title="Aucun contrat"
           description="Ajoutez votre contrat (ou plusieurs, si vous cumulez) pour pointer vos heures."
           action={
-            <Button asChild>
-              <Link href="/app/contrats/nouveau">Créer un contrat</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/app/import">Importer mes bulletins et contrats</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/app/contrats/nouveau">Créer un contrat</Link>
+              </Button>
+            </div>
           }
         />
       ) : (
