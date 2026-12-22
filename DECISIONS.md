@@ -483,6 +483,26 @@ Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins 
   sinon `https://verifmapaie.fr`.
 - **Builds** : EAS (`mobile/eas.json`, profils development / preview / production). Les dossiers `ios/` et `android/` sont
   générés (CNG) et ne sont pas versionnés.
+- **Connexion avec Google et Apple d'abord** (demande de l'utilisateur) : l'écran d'accueil propose « Continuer avec Apple »
+  (iPhone et iPad seulement), « Continuer avec Google », puis « Continuer avec un e-mail » (connexion, lien « Créer un compte »).
+  - Apple est obligatoire sur iOS dès qu'une connexion tierce est proposée (App Store, règle 4.8). Bouton natif d'Apple
+    (`AppleAuthenticationButton`). Sur Android, pas de bouton Apple : Google et l'e-mail suffisent ;
+  - le téléphone obtient un jeton d'identité signé par Google ou Apple et l'envoie à `POST /api/v1/auth/oauth`. Le serveur le
+    vérifie lui-même (`lib/server/oauth-verify.ts` : signature RS256 avec les clés publiques du fournisseur, émetteur, audience,
+    expiration), sans SDK ni bibliothèque supplémentaire. Clés gardées 1 h, rechargées une fois sur clé inconnue ;
+  - compte retrouvé par l'identité (`OAuthIdentity`, unique par fournisseur + identifiant), sinon par la **même adresse e-mail
+    vérifiée** (le compte existant est relié, pas de doublon), sinon créé. Le texte « En continuant, vous acceptez la politique
+    de confidentialité » sous les boutons vaut consentement ;
+  - compte créé sans mot de passe utilisable (empreinte d'un secret jamais communiqué). « Mot de passe oublié » permet d'en
+    choisir un pour se connecter au site. La suppression du compte demande alors de taper « SUPPRIMER » ;
+  - les **administrateurs** sont refusés : ils gardent mot de passe + code à 6 chiffres. Pour un utilisateur ordinaire avec la
+    double authentification, Google ou Apple vaut vérification (leur propre connexion est déjà protégée) ;
+  - sans configuration (`GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES` vides), le serveur répond 503 et l'écran l'explique ;
+  - Google n'est pas dans Expo Go ni dans l'aperçu web (module natif) : un message renvoie vers l'e-mail. Apple fonctionne
+    dans Expo Go sur iPhone si `APPLE_AUDIENCES` contient `host.exp.Exponent` ;
+  - le plugin Google n'est ajouté à la configuration (`mobile/app.config.js`) que si `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` est
+    renseigné : sans lui, le build iOS échouerait ;
+  - identités liées listées dans l'export RGPD et la politique de confidentialité.
 - **Site** : la variante CSS `rail` (onglets sur le côté en paysage) et les règles `horizontal-viewport-segments` ajoutées pour
   la version Capacitor sont gardées : elles servent la PWA et le navigateur sur téléphone en paysage et sur écran plié.
 

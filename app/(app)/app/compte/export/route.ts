@@ -13,7 +13,7 @@ export async function GET() {
   if (!user) return new Response("Non connecté", { status: 401 });
   const limit = await rateLimit(`export:${user.id}`, 10, 60 * 60);
   if (!limit.ok) return new Response("Trop d'exports, réessayez plus tard.", { status: 429 });
-  const [account, contracts, entries, expenses, templates, payslips, leaves, activity, devices, appDevices, appSessions, adminAccess, pendingImports] = await Promise.all([
+  const [account, contracts, entries, expenses, templates, payslips, leaves, activity, devices, appDevices, identities, appSessions, adminAccess, pendingImports] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: user.id },
       select: { id: true, email: true, name: true, role: true, status: true, createdAt: true, updatedAt: true, onboardedAt: true, lastSeenAt: true, toleranceCents: true, alertSettings: true, reminderTime: true },
@@ -31,6 +31,7 @@ export async function GET() {
     db.activityDay.findMany({ where: { userId: user.id }, select: { day: true } }),
     db.pushSubscription.findMany({ where: { userId: user.id }, select: { createdAt: true } }),
     db.nativePushToken.findMany({ where: { userId: user.id }, select: { platform: true, appVersion: true, createdAt: true } }),
+    db.oAuthIdentity.findMany({ where: { userId: user.id }, select: { provider: true, email: true, createdAt: true, lastUsedAt: true } }),
     db.apiToken.findMany({ where: { userId: user.id }, select: { name: true, platform: true, createdAt: true, lastUsedAt: true, expiresAt: true } }),
     db.auditLog.findMany({ where: { targetUserId: user.id }, select: { createdAt: true, action: true, reason: true }, orderBy: { createdAt: "asc" } }),
     listImportDocs(user.id),
@@ -51,6 +52,7 @@ export async function GET() {
       mobileAppDevices: appDevices,
       // Connexions de l'application mobile (le jeton lui-même n'est jamais exporté)
       mobileAppSessions: appSessions,
+      linkedSignIns: identities,
       administratorAccess: adminAccess,
       pendingImports,
     },

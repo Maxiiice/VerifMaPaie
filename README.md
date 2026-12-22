@@ -48,6 +48,7 @@ contrats en parallèle.
   - chrono, heures du mois, saisie des postes et pauses, dépôt et résultat des bulletins, compte ;
   - barre d'onglets du système (iPhone, iPhone Duo, iPad, Android), thème sombre, toutes orientations ;
   - Face ID ou empreinte, rappels en notification, appareil photo, partage du rapport PDF ;
+  - connexion « Continuer avec Apple / Google » d'abord, e-mail en option (`GOOGLE_CLIENT_IDS`, `APPLE_AUDIENCES`) ;
   - API JSON `/api/v1` avec jetons Bearer ; aperçu depuis VS Code avec Expo Go.
 - **Public** :
   - landing page, guides SEO (`/verifier-fiche-de-paie`, `/calcul-heures-interim`), FAQ, blog ;

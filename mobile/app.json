@@ -11,11 +11,14 @@
     "ios": {
       "bundleIdentifier": "fr.verifmapaie.app",
       "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleAllowMixedLocalizations": true
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "fr.verifmapaie.app",
@@ -26,7 +29,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "single",
@@ -47,7 +52,9 @@
       "@react-native-community/datetimepicker",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "VérifMaPaie utilise Face ID pour protéger l'accès à vos heures et à vos bulletins." }
+        {
+          "faceIDPermission": "VérifMaPaie utilise Face ID pour protéger l'accès à vos heures et à vos bulletins."
+        }
       ],
       [
         "expo-image-picker",
@@ -59,8 +66,12 @@
       ],
       [
         "expo-notifications",
-        { "color": "#1b2236", "defaultChannel": "rappels" }
-      ]
+        {
+          "color": "#1b2236",
+          "defaultChannel": "rappels"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

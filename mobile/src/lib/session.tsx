@@ -13,6 +13,8 @@ type Session = {
   user: User | null;
   signIn: (email: string, password: string, totp?: string) => Promise<void>;
   register: (input: { name: string; email: string; password: string }) => Promise<void>;
+  /** Jeton d'identité Google ou Apple vérifié par le serveur, qui crée le compte au besoin. Renvoie true pour un nouveau compte. */
+  signInWithProvider: (provider: 'google' | 'apple', idToken: string, name?: string) => Promise<boolean>;
   signOut: (opts?: { remote?: boolean }) => Promise<void>;
   setUser: (u: User) => void;
 };
@@ -64,6 +66,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await accept(
           await api('/api/v1/auth/register', { method: 'POST', body: { name: name.trim() || undefined, email: email.trim(), password, consent: true, device: device() } }),
         );
+      },
+      signInWithProvider: async (provider, idToken, name) => {
+        const r = await api<{ token: string; user: User; created: boolean }>('/api/v1/auth/oauth', {
+          method: 'POST',
+          body: { provider, idToken, name: name?.trim() || undefined, consent: true, device: device() },
+        });
+        await accept(r);
+        return r.created;
       },
       signOut: async ({ remote = true } = {}) => {
         if (remote) {

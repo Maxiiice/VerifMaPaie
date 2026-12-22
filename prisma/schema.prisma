@@ -149,6 +149,7 @@ model User {
   pushSubscriptions PushSubscription[]
   nativePushTokens  NativePushToken[]
   apiTokens         ApiToken[]
+  oauthIdentities   OAuthIdentity[]
   resetTokens       PasswordResetToken[]
   auditAsActor      AuditLog[]           @relation("AuditActor")
   importDocs        ImportDoc[]
@@ -463,6 +464,22 @@ model ApiToken {
   expiresAt      DateTime
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// Connexion « Continuer avec Google / Apple » : identifiant stable du fournisseur (claim sub) relié au compte
+model OAuthIdentity {
+  id         String    @id @default(cuid())
+  userId     String
+  provider   String    @db.VarChar(16)
+  subject    String    @db.VarChar(255)
+  /// Adresse donnée par le fournisseur à la première connexion (relais privé d'Apple possible)
+  email      String?   @db.VarChar(191)
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
   @@index([userId])
 }
 

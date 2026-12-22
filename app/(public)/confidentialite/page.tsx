@@ -25,6 +25,11 @@ export default function PrivacyPage() {
           vous identifier.
         </li>
         <li>
+          <strong>Connexion avec Google ou Apple</strong> (application mobile, si vous la choisissez) : l&apos;identifiant que Google ou Apple attribue à
+          votre compte pour VérifMaPaie, votre adresse e-mail (éventuellement l&apos;adresse relais d&apos;Apple) et votre nom. Finalité : vous connecter
+          sans mot de passe. Nous ne recevons ni votre mot de passe Google ou Apple, ni vos contacts, et ne leur transmettons aucune donnée de paie.
+        </li>
+        <li>
           <strong>Contrats, profils de paie, missions, pointages, frais, congés</strong> : ce que vous saisissez. Finalité : calculer vos heures et la paie
           attendue.
         </li>

@@ -99,3 +99,25 @@ test("API mobile : CORS limité aux routes de l'application", async ({ playwrigh
   expect(site.headers()["access-control-allow-origin"]).toBeUndefined();
   await api.dispose();
 });
+
+test("API mobile : connexion Google/Apple refuse un jeton non signé par le fournisseur", async ({ playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL, storageState: { cookies: [], origins: [] } });
+  await resetRateLimit();
+  const device = { name: "Test", platform: "ios" };
+  // En-tête et contenu valides en apparence, signature inventée
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const forged = `${b64({ alg: "RS256", kid: "inconnu" })}.${b64({ iss: "https://accounts.google.com", aud: "e2e-client.apps.googleusercontent.com", sub: "1", email: "pirate@example.com", email_verified: true, iat: now, exp: now + 600 })}.${"A".repeat(342)}`;
+
+  const google = await api.post("/api/v1/auth/oauth", { data: { provider: "google", idToken: forged, consent: true, device } });
+  expect([401, 503]).toContain(google.status());
+  expect(["invalid_token", "provider_unavailable"]).toContain((await google.json()).error);
+
+  const apple = await api.post("/api/v1/auth/oauth", { data: { provider: "apple", idToken: forged, consent: true, device } });
+  expect(apple.status()).toBe(503);
+  expect((await apple.json()).error).toBe("not_configured");
+
+  const bad = await api.post("/api/v1/auth/oauth", { data: { provider: "facebook", idToken: forged, device } });
+  expect(bad.status()).toBe(400);
+  await api.dispose();
+});

@@ -28,6 +28,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
-    env: { APP_URL: `http://localhost:${PORT}` },
+    // Google « configuré » avec un identifiant factice, Apple non : de quoi tester les refus de /api/v1/auth/oauth
+    env: { APP_URL: `http://localhost:${PORT}`, GOOGLE_CLIENT_IDS: "e2e-client.apps.googleusercontent.com", APPLE_AUDIENCES: "" },
   },
 });

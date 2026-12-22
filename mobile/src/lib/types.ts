@@ -3,7 +3,7 @@
 export type EntryKind = 'NORMAL' | 'NIGHT' | 'SUNDAY' | 'HOLIDAY' | 'ON_CALL';
 export type ContractType = 'INTERIM' | 'CDI' | 'CDD' | 'TEMPS_PARTIEL' | 'SAISONNIER' | 'APPRENTI';
 
-export type User = { id: string; email: string; name: string | null; role: string; isDemo?: boolean; onboarded?: boolean };
+export type User = { id: string; email: string; name: string | null; role: string; isDemo?: boolean; onboarded?: boolean; identities?: string[] };
 
 export type Mission = { id: string; label: string; clientCompany: string | null; startDate: string | null; endDate: string | null };
 

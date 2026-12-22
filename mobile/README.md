@@ -56,6 +56,35 @@ npx eas-cli@latest build --profile development --platform ios      # ou android
 npx expo start --dev-client
 ```
 
+## Connexion avec Google et Apple
+
+L'écran d'accueil propose « Continuer avec Apple » (iPhone), « Continuer avec Google », puis l'e-mail.
+Tant que rien n'est configuré, les boutons affichent un message et renvoient vers l'e-mail.
+
+**Apple** (compte Apple Developer) :
+
+1. Dans Certificates, Identifiers & Profiles, cochez *Sign in with Apple* sur l'identifiant `fr.verifmapaie.app`
+   (EAS le fait aussi au premier build).
+2. Côté serveur, dans le `.env` : `APPLE_AUDIENCES="fr.verifmapaie.app"`. Pour essayer dans Expo Go sur iPhone,
+   ajoutez `,host.exp.Exponent`.
+
+**Google** (Google Cloud Console, *API et services › Identifiants*, écran de consentement en « Externe ») :
+
+1. Créez trois ID client OAuth :
+   - **iOS** : identifiant du bundle `fr.verifmapaie.app` ;
+   - **Android** : package `fr.verifmapaie.app` et l'empreinte SHA-1 du certificat de signature
+     (`npx eas-cli@latest credentials`, une par certificat : développement, Play Store) ;
+   - **Web** : il sert à émettre le jeton envoyé au serveur.
+2. Dans `mobile/.env.local` (et les variables EAS pour les builds) :
+   ```
+   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=xxxx.apps.googleusercontent.com
+   EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=yyyy.apps.googleusercontent.com
+   ```
+3. Côté serveur : `GOOGLE_CLIENT_IDS="<id web>,<id ios>"`.
+4. Refaites un build : Google ne fonctionne pas dans Expo Go ni dans l'aperçu (module natif).
+
+Ces identifiants ne sont pas secrets, mais `.env.local` n'est pas versionné.
+
 ## Publier sur l'App Store et le Play Store
 
 ```bash
@@ -67,7 +96,7 @@ npx eas-cli@latest submit --platform android   # Google Play Console
 - Identifiant : `fr.verifmapaie.app` (iOS et Android), version dans `app.json`.
 - Notifications : clé APNs (`.p8`) et compte de service Firebase côté **serveur** (`APNS_*`, `FCM_SERVICE_ACCOUNT`
   dans le `.env` du serveur) ; `google-services.json` côté application Android, à ne jamais committer.
-- Le serveur doit avoir appliqué les migrations `native_push` et `api_tokens` (`npx prisma migrate deploy`).
+- Le serveur doit avoir appliqué les migrations `native_push`, `api_tokens` et `oauth_identities` (`npx prisma migrate deploy`).
 - Les dossiers `ios/` et `android/` sont générés par Expo (Continuous Native Generation) : on ne les modifie
   pas à la main, tout se règle dans `app.json`.
 
