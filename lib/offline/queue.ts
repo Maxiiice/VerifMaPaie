@@ -72,6 +72,18 @@ export async function getLocalTimer<T>(): Promise<T | undefined> {
   return db.get("state", "timer");
 }
 
+/** Coupure en cours (pointage interrompu, reprise attendue) : propre à l'appareil. */
+export async function setLocalPause(value: unknown) {
+  const db = await getDb();
+  if (value == null) await db.delete("state", "pause");
+  else await db.put("state", value, "pause");
+}
+
+export async function getLocalPause<T>(): Promise<T | undefined> {
+  const db = await getDb();
+  return db.get("state", "pause");
+}
+
 let syncing: Promise<{ synced: number; failed: number }> | null = null;
 
 /** Envoie la file au serveur. Retourne le nombre d'opérations synchronisées. */

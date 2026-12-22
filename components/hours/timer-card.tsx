@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "motion/react";
-import { Play, Square } from "lucide-react";
+import { Coffee, Play, Square } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { getLocalTimer, newClientId, setLocalTimer } from "@/lib/offline/queue";
+import { getLocalPause, getLocalTimer, newClientId, setLocalPause, setLocalTimer } from "@/lib/offline/queue";
 import { saveOps } from "@/lib/offline/save";
 import { ENTRY_KIND_LABELS } from "@/lib/site";
 import { cn } from "cn";
@@ -14,6 +14,12 @@ import { cn } from "cn";
 type Kind = keyof typeof ENTRY_KIND_LABELS;
 export type TimerContract = { id: string; label: string; missions: { id: string; label: string }[] };
 export type RunningTimer = { clientId: string; start: string; contractId: string; missionId: string | null; kind: Kind };
+/** Coupure : la plage précédente est close, la reprise ouvrira une nouvelle plage avec ses vraies heures. */
+type CloseOp = RunningTimer & { type: "upsertEntry"; end: string; breakMinutes: number; source: "TIMER" };
+/** closeOp : clôture de la plage, renvoyée si l'envoi a été interrompu (appli fermée juste après). */
+type Pause = { since: string; contractId: string; missionId: string | null; kind: Kind; closeOp?: CloseOp };
+
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 const BREAK_CHOICES = [0, 15, 30, 45, 60];
 
@@ -35,13 +41,31 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   const [kind, setKind] = useState<Kind>(serverRunning?.kind ?? "NORMAL");
   const [now, setNow] = useState(() => Date.now());
   const [askBreak, setAskBreak] = useState(false);
+  const [pause, setPause] = useState<Pause | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // Un chrono démarré hors ligne n'existe que localement : on le restaure.
+  // Un chrono démarré hors ligne (ou une coupure en cours) n'existe que localement : on le restaure.
   useEffect(() => {
-    if (serverRunning) return;
-    getLocalTimer<RunningTimer>().then((t) => t && setRunning(t)).catch(() => undefined);
-  }, [serverRunning]);
+    if (serverRunning) {
+      getLocalPause<Pause>()
+        .then(async (p) => {
+          if (p?.closeOp?.clientId !== serverRunning.clientId) return setLocalPause(null);
+          setRunning(null);
+          setPause(p);
+          await saveOps([p.closeOp]);
+          router.refresh();
+        })
+        .catch(() => undefined);
+      return;
+    }
+    getLocalTimer<RunningTimer>()
+      .then(async (t) => {
+        if (t) return setRunning(t);
+        const p = await getLocalPause<Pause>();
+        if (p) setPause(p);
+      })
+      .catch(() => undefined);
+  }, [serverRunning, router]);
 
   useEffect(() => {
     if (!running) return;
@@ -53,39 +77,53 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   const t = running ? elapsedParts(running.start, now) : null;
   const progress = t ? Math.min(1, t.total / (10 * 3600)) : 0;
 
-  function start() {
-    if (!contractId) return toast.error("Créez d'abord un contrat.");
-    const timer: RunningTimer = { clientId: newClientId(), start: new Date().toISOString(), contractId, missionId, kind };
+  function start(resume?: Pause) {
+    if (!contractId && !resume) return toast.error("Créez d'abord un contrat.");
+    const timer: RunningTimer = {
+      clientId: newClientId(),
+      start: new Date().toISOString(),
+      contractId: resume?.contractId ?? contractId,
+      missionId: resume ? resume.missionId : missionId,
+      kind: resume?.kind ?? kind,
+    };
     setRunning(timer);
+    setPause(null);
     setNow(Date.now());
     startTransition(async () => {
+      await setLocalPause(null);
       await setLocalTimer(timer);
       const r = await saveOps([{ type: "upsertEntry", ...timer, end: null, breakMinutes: 0, source: "TIMER" }]).catch((e: Error) => {
         toast.error(e.message);
         return null;
       });
       if (r?.status === "queued") toast("Hors ligne : début enregistré sur l'appareil.");
-      else if (r) toast.success("C'est parti. Bon courage !");
+      else if (r) toast.success(resume ? "Reprise enregistrée." : "C'est parti. Bon courage !");
       router.refresh();
     });
   }
 
-  function stop(breakMinutes: number) {
+  /** Fin de plage. Avec cut = true : coupure, une reprise est attendue. */
+  function stop(breakMinutes: number, cut = false) {
     if (!running) return;
     const end = new Date();
     const duration = (end.getTime() - Date.parse(running.start)) / 60000;
     const brk = Math.min(breakMinutes, Math.max(0, Math.floor(duration) - 1));
-    const op = { type: "upsertEntry" as const, ...running, end: end.toISOString(), breakMinutes: brk, source: "TIMER" as const };
+    const op: CloseOp = { type: "upsertEntry", ...running, end: end.toISOString(), breakMinutes: brk, source: "TIMER" };
+    const nextPause: Pause | null = cut
+      ? { since: op.end, contractId: running.contractId, missionId: running.missionId, kind: running.kind, closeOp: op }
+      : null;
     setAskBreak(false);
     setRunning(null);
+    setPause(nextPause);
     startTransition(async () => {
       await setLocalTimer(null);
+      await setLocalPause(nextPause);
       const r = await saveOps([op]).catch((e: Error) => {
         toast.error(e.message);
         return null;
       });
       if (r?.status === "queued") toast("Hors ligne : fin enregistrée, synchronisation au retour du réseau.");
-      else if (r) toast.success("Journée enregistrée.");
+      else if (r) toast.success(cut ? "Coupure : plage enregistrée. Appuyez sur « Je reprends » au retour." : "Journée enregistrée.");
       router.refresh();
     });
   }
@@ -99,7 +137,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
           Pointage
         </h2>
 
-        {!running && (
+        {!running && !pause && (
           <div className="mb-6 grid gap-4">
             {contracts.length > 1 && (
               <div role="radiogroup" aria-label="Contrat" className="flex gap-2 overflow-x-auto pb-1">
@@ -173,10 +211,10 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
             </svg>
             <m.button
               type="button"
-              onClick={() => (running ? setAskBreak(true) : start())}
+              onClick={() => (running ? setAskBreak(true) : start(pause ?? undefined))}
               disabled={pending}
               whileTap={reduce ? undefined : { scale: 0.94 }}
-              aria-label={running ? "Je termine" : "Je commence"}
+              aria-label={running ? "Je termine" : pause ? "Je reprends" : "Je commence"}
               className={cn(
                 "relative grid size-44 place-items-center rounded-full font-display text-2xl font-semibold shadow-float outline-none transition-colors duration-300 focus-visible:ring-4 focus-visible:ring-ring/40 sm:size-52",
                 running ? "bg-foreground text-background" : "bg-marker text-marker-ink",
@@ -187,7 +225,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
               )}
               <AnimatePresence mode="popLayout" initial={false}>
                 <m.span
-                  key={running ? "stop" : "start"}
+                  key={running ? "stop" : pause ? "resume" : "start"}
                   initial={reduce ? false : { opacity: 0, y: 12, filter: "blur(4px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                   exit={reduce ? undefined : { opacity: 0, y: -12, filter: "blur(4px)" }}
@@ -195,7 +233,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
                   className="flex flex-col items-center gap-1.5"
                 >
                   {running ? <Square className="size-6 fill-current" aria-hidden /> : <Play className="size-7 fill-current" aria-hidden />}
-                  {running ? "Je termine" : "Je commence"}
+                  {running ? "Je termine" : pause ? "Je reprends" : "Je commence"}
                 </m.span>
               </AnimatePresence>
             </m.button>
@@ -213,10 +251,38 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
                   {contracts.find((c) => c.id === running.contractId)?.label} · {ENTRY_KIND_LABELS[running.kind]}
                 </p>
               </>
+            ) : pause ? (
+              <>
+                <p className="flex items-center justify-center gap-2 text-lg font-semibold">
+                  <Coffee className="size-5" aria-hidden /> En coupure depuis {hhmm(pause.since)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {contracts.find((c) => c.id === pause.contractId)?.label} · la reprise ouvrira une nouvelle plage.
+                </p>
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">Un appui pour démarrer. Fonctionne même sans réseau.</p>
             )}
           </div>
+
+          {running && (
+            <Button variant="outline" size="lg" className="w-full max-w-xs" disabled={pending} onClick={() => stop(0, true)}>
+              <Coffee aria-hidden /> Coupure (je dépointe)
+            </Button>
+          )}
+          {pause && !running && (
+            <Button
+              variant="ghost"
+              className="w-full max-w-xs"
+              disabled={pending}
+              onClick={() => {
+                setPause(null);
+                setLocalPause(null).catch(() => undefined);
+              }}
+            >
+              Ma journée est finie
+            </Button>
+          )}
         </div>
 
         <AnimatePresence>
