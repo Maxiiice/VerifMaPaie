@@ -1,10 +1,6 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { z } from "zod";
-import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/server/rate-limit";
-import { verifyTotp } from "@/lib/server/totp";
+import { verifyCredentials } from "@/lib/server/credentials";
 
 class SignInError extends CredentialsSignin {
   constructor(code: string) {
@@ -12,17 +8,6 @@ class SignInError extends CredentialsSignin {
     this.code = code;
   }
 }
-
-const credentialsSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(191),
-  password: z.string().min(1).max(200),
-  totp: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/)
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
-});
 
 declare module "next-auth" {
   interface Session {
@@ -42,24 +27,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: {}, password: {}, totp: {} },
       async authorize(raw, request) {
-        const parsed = credentialsSchema.safeParse(raw);
-        if (!parsed.success) throw new SignInError("invalid");
-        const { email, password, totp } = parsed.data;
         const ip = request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-        const limit = await rateLimit(`login:${email}:${ip}`, 8, 15 * 60);
-        if (!limit.ok) throw new SignInError("rate_limited");
-
-        const user = await db.user.findUnique({ where: { email } });
-        // comparaison systématique pour lisser le temps de réponse
-        const ok = await bcrypt.compare(password, user?.passwordHash ?? "$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv");
-        if (!user || !ok) throw new SignInError("invalid");
-        if (user.status !== "ACTIVE") throw new SignInError("suspended");
-        if (user.role === "SUPER_ADMIN") {
-          if (!user.totpEnabled) throw new SignInError("totp_setup");
-          if (!totp) throw new SignInError("totp_required");
-          if (!(await verifyTotp(user.totpSecretEnc, totp))) throw new SignInError("totp_invalid");
-        }
-        return { id: user.id, email: user.email, name: user.name, role: user.role, sessionVersion: user.sessionVersion };
+        const r = await verifyCredentials(raw, ip);
+        if (!r.ok) throw new SignInError(r.code);
+        return r.user;
       },
     }),
   ],

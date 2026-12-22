@@ -22,7 +22,8 @@ async function main() {
   }
   const tokens = await db.passwordResetToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   const limits = await db.rateLimit.deleteMany({ where: { resetAt: { lt: new Date() } } });
-  console.log(`[${new Date().toISOString()}] démos supprimées : ${demos.length}, jetons : ${tokens.count}, compteurs : ${limits.count}`);
+  const apiTokens = await db.apiToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  console.log(`[${new Date().toISOString()}] démos supprimées : ${demos.length}, jetons : ${tokens.count}, jetons d'application : ${apiTokens.count}, compteurs : ${limits.count}`);
 }
 
 main()

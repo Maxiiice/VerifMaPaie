@@ -148,6 +148,7 @@ model User {
   activity          ActivityDay[]
   pushSubscriptions PushSubscription[]
   nativePushTokens  NativePushToken[]
+  apiTokens         ApiToken[]
   resetTokens       PasswordResetToken[]
   auditAsActor      AuditLog[]           @relation("AuditActor")
   importDocs        ImportDoc[]
@@ -446,6 +447,23 @@ model PushSubscription {
   auth      String   @db.VarChar(100)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Jeton de connexion de l'application mobile (Authorization: Bearer). Seul son empreinte SHA-256 est gardée.
+/// Invalide si le mot de passe change (sessionVersion), à l'expiration (prolongée à l'usage) ou à la déconnexion.
+model ApiToken {
+  id             String    @id @default(cuid())
+  userId         String
+  tokenHash      String    @unique @db.VarChar(64)
+  name           String    @db.VarChar(100)
+  platform       String    @db.VarChar(16)
+  sessionVersion Int
+  createdAt      DateTime  @default(now())
+  lastUsedAt     DateTime?
+  expiresAt      DateTime
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Jeton de notification de l'application mobile (APNs pour iOS, FCM pour Android)

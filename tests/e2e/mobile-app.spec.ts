@@ -38,8 +38,4 @@ test("application mobile : reconnue à son agent utilisateur, onglets sur le cô
   expect(main.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
   await nav.getByRole("link", { name: "Bulletins" }).click();
   await expect(page).toHaveURL(/\/app\/bulletins$/);
-
-  // Hors de l'application (aucun pont natif) : pas de verrou ni d'écran de mise à jour
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("html")).not.toHaveClass(/native-app/);
 });

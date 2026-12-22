@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { nativeClientOf, parseClientHeader } from "@/lib/client-platform";
+import { CLIENT_HEADER, nativeClientOf, parseClientHeader } from "@/lib/client-platform";
 import { getCurrentUser } from "@/lib/server/dal";
 import { isSameOrigin } from "@/lib/server/request";
 
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalide" }, { status: 400 });
   const { platform, token } = parsed.data;
-  const appVersion = parseClientHeader(nativeClientOf(null, req.headers.get("user-agent")))?.version ?? null;
+  const appVersion = parseClientHeader(nativeClientOf(req.headers.get(CLIENT_HEADER), req.headers.get("user-agent")))?.version ?? null;
   // Un appareil passé à un autre compte : le jeton suit le compte connecté
   await db.nativePushToken.upsert({
     where: { token },

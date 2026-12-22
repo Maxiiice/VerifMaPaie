@@ -44,10 +44,11 @@ contrats en parallèle.
 - **RGPD** :
   - export JSON de toutes les données et suppression du compte ;
   - politique de confidentialité qui détaille l'accès administrateur.
-- **Application iOS et Android** (`mobile/`, Capacitor) :
-  - notifications natives, verrouillage Face ID ou empreinte, partage des fichiers, retour haptique ;
-  - onglets sur le côté en paysage et sur l'écran extérieur de l'iPhone Duo, écrans pliés gérés ;
-  - construction et envoi sur TestFlight par GitHub Actions.
+- **Application native iOS et Android** (`mobile/`, Expo / React Native) :
+  - chrono, heures du mois, saisie des postes et pauses, dépôt et résultat des bulletins, compte ;
+  - barre d'onglets du système (iPhone, iPhone Duo, iPad, Android), thème sombre, toutes orientations ;
+  - Face ID ou empreinte, rappels en notification, appareil photo, partage du rapport PDF ;
+  - API JSON `/api/v1` avec jetons Bearer ; aperçu depuis VS Code avec Expo Go.
 - **Public** :
   - landing page, guides SEO (`/verifier-fiche-de-paie`, `/calcul-heures-interim`), FAQ, blog ;
   - sitemap, robots, données structurées ;
@@ -113,11 +114,12 @@ lib/time         calcul des heures, jours fériés, congés, fuseau Europe/Paris
 lib/server       accès aux données (DAL), audit, stockage chiffré, contenu, paramètres
 prisma           schéma et migrations (triggers d'inaltérabilité du journal d'audit)
 tests            unitaires (Vitest) et bout en bout (Playwright)
+mobile           application native iOS et Android (Expo, voir mobile/README.md)
 ```
 
 ## Documentation
 
 - [DECISIONS.md](DECISIONS.md) : choix techniques et fonctionnels phase par phase, et limites connues.
 - [DEPLOY.md](DEPLOY.md) : installation sur un VPS (Apache2, PM2, MySQL, cron, sauvegardes).
-- [mobile/README.md](mobile/README.md) : application iOS et Android (construction, notifications, publication).
+- [mobile/README.md](mobile/README.md) : application iOS et Android (aperçu dans VS Code, builds, publication).
 - [docs/lighthouse/](docs/lighthouse/README.md) : rapport Lighthouse.

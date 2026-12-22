@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Download, LogOut, ShieldCheck } from "lucide-react";
 import { logoutAction } from "@/app/(public)/(auth)/actions";
 import { PageHeader } from "@/components/app/page-header";
-import { AppLockSetting } from "@/components/native/app-lock-setting";
 import { ActionForm } from "@/components/forms/action-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,8 +56,6 @@ export default async function AccountPage() {
             </ActionForm>
           </Card>
         )}
-
-        <AppLockSetting />
 
         <Card title="Mes données">
           <p className="mb-3 text-sm text-muted-foreground">

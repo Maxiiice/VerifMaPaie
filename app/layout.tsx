@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist_Mono, Schibsted_Grotesk } from "next/font/google";
-import { NativeBridge } from "@/components/native/native-bridge";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -67,7 +66,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Aller au contenu
         </a>
         {children}
-        <NativeBridge />
       </body>
     </html>
   );

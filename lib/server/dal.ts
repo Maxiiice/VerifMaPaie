@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { CLIENT_COOKIE, CLIENT_HEADER, platformOf } from "@/lib/client-platform";
 import { todayKey } from "@/lib/time/tz";
+import { userIdFromBearer } from "./api-token";
 import { readImpersonation } from "./impersonation";
 
 /**
@@ -59,13 +60,20 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
   // Lecture de session = donnée de requête : jamais dans le shell prérendu
   await io();
   const session = await auth();
-  const id = session?.user?.id;
-  if (!id) return null;
-  const sv = (session as unknown as { sv?: number }).sv;
+  let id = session?.user?.id;
+  let sv = (session as unknown as { sv?: number } | null)?.sv;
+  let viaToken = false;
+  if (!id) {
+    // Application mobile : jeton « Authorization: Bearer », déjà vérifié (expiration, version de session, statut)
+    id = (await userIdFromBearer((await headers()).get("authorization"))) ?? undefined;
+    if (!id) return null;
+    viaToken = true;
+  }
   const user = await db.user.findUnique({
     where: { id },
     select: USER_SELECT,
   });
+  if (viaToken) sv = user?.sessionVersion;
   if (!user || user.status !== "ACTIVE" || user.sessionVersion !== sv) return null;
 
   // Activité quotidienne (actifs J/S/M) — au plus une écriture par jour
@@ -89,6 +97,7 @@ export const getSessionUser = cache(async (): Promise<CurrentUser | null> => {
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const real = await getSessionUser();
   if (!real || real.role !== "SUPER_ADMIN") return real;
+  if (!(await auth())) return real;
   const targetId = await readImpersonation(real.id);
   if (!targetId) return real;
   const target = await db.user.findUnique({ where: { id: targetId }, select: USER_SELECT });

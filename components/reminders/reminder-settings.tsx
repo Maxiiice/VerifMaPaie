@@ -6,8 +6,6 @@ import { setReminderTimeAction } from "@/app/(app)/app/rappels/actions";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { nativePlatform } from "@/lib/native/platform";
-import { disableNativePush, enableNativePush, nativePushState } from "@/lib/native/push";
 import type { FormState } from "@/lib/validation/auth";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -28,13 +26,6 @@ export function ReminderSettings({ reminderTime }: { reminderTime: string | null
 
   useEffect(() => {
     (async () => {
-      // Application iOS / Android : notifications natives (APNs / FCM) au lieu du Web Push
-      const platform = nativePlatform();
-      if (platform) {
-        const config = (await fetch("/api/app/config", { cache: "no-store" }).then((r) => r.json())) as { nativePush?: Record<string, boolean> };
-        if (!config.nativePush?.[platform]) return setDevice("unconfigured");
-        return setDevice(await nativePushState());
-      }
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setDevice("unsupported");
       if (!KEY) return setDevice("unconfigured");
       if (Notification.permission === "denied") return setDevice("denied");
@@ -46,14 +37,6 @@ export function ReminderSettings({ reminderTime }: { reminderTime: string | null
 
   async function enable() {
     setError(null);
-    if (nativePlatform()) {
-      try {
-        setDevice(await enableNativePush());
-      } catch {
-        setError("Impossible d'activer les notifications sur cet appareil.");
-      }
-      return;
-    }
     try {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") return setDevice(perm === "denied" ? "denied" : "off");
@@ -68,7 +51,6 @@ export function ReminderSettings({ reminderTime }: { reminderTime: string | null
   }
 
   async function disable() {
-    if (nativePlatform()) return setDevice(await disableNativePush());
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
@@ -82,9 +64,7 @@ export function ReminderSettings({ reminderTime }: { reminderTime: string | null
     loading: "Vérification…",
     unsupported: "Ce navigateur ne gère pas les notifications. Sur iPhone, ajoutez d'abord l'application à l'écran d'accueil.",
     unconfigured: "Les notifications ne sont pas configurées sur ce serveur.",
-    denied: nativePlatform()
-      ? "Les notifications sont bloquées pour VérifMaPaie dans les réglages du téléphone."
-      : "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
+    denied: "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
     off: "Notifications désactivées sur cet appareil.",
     on: "Notifications activées sur cet appareil.",
   };

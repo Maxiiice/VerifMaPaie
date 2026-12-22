@@ -14,7 +14,7 @@ export function parseClientHeader(value: string | null | undefined): { platform:
   return m ? { platform: m[1].toLowerCase() as "ios" | "android", version: m[2] ?? null } : null;
 }
 
-/** Jeton ajouté à l'agent utilisateur par l'application (capacitor.config.ts : appendUserAgent). */
+/** Jeton qu'un client natif peut ajouter à son agent utilisateur. */
 const APP_UA = /\bVerifMaPaieApp\/(ios|android)\/(\d{1,3}(?:\.\d{1,4}){0,3})\b/i;
 
 /** Client natif de la requête, au format de l'en-tête (« ios/1.2.0 ») : l'en-tête d'abord, sinon l'agent utilisateur. */

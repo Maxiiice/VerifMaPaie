@@ -438,48 +438,53 @@ Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins 
 
 ### Application iOS et Android (`mobile/`)
 
-- **Capacitor 9, coquille native autour du site** plutôt qu'une réécriture (React Native, Flutter, Swift et Kotlin). Le site repose
-  sur des Server Actions et du rendu serveur. Une application native aurait demandé une API complète et une seconde interface à
-  maintenir. Avec Capacitor, toutes les fonctions (pointage, bulletins, import, administration) sont dans l'application dès le
-  premier jour et chaque mise à jour du site l'est aussi, sans passer par les stores.
-- **Chargement du site distant** (`server.url` = `VMP_APP_URL`/app). La documentation de Capacitor réserve cette option au
-  développement : elle est assumée ici, avec une page hors ligne embarquée (`server.errorPath`).
-- **Fonctions natives** pour que l'application apporte plus qu'un signet (règle 4.2 de l'App Store) :
-  - notifications APNs et FCM ;
-  - verrouillage biométrique ;
-  - feuille de partage pour les fichiers ;
-  - retour haptique ;
-  - retour arrière natif ;
-  - mise à jour obligatoire.
-- **Reconnaissance** : par l'agent utilisateur `VerifMaPaieApp/<plateforme>/<version>` (`appendUserAgent`), car une vue web
-  ne peut pas ajouter d'en-tête à ses navigations. L'en-tête `x-vmp-client` reste accepté pour un autre client.
-- **Notifications sans SDK serveur** :
-  - APNs en HTTP/2 avec un jeton ES256 ;
-  - FCM HTTP v1 avec un compte de service (JWT RS256) ;
-  - signatures faites avec `node:crypto` (`lib/push/native.ts`) ;
-  - jetons des appareils dans `NativePushToken` ; ceux qu'Apple ou Google déclarent périmés sont supprimés à l'envoi ;
-  - sans clés configurées, rien ne part et le réglage l'indique.
-- **Fichiers** : la vue web ne sait pas enregistrer un téléchargement. Les liens `download` ou `target=_blank` du même site sont
-  récupérés avec la session, écrits dans le cache de l'application puis proposés dans la feuille de partage.
-- **Verrouillage** :
-  - réglage propre à l'appareil, activé seulement après une vérification réussie ;
-  - l'écran se couvre dès la mise en arrière-plan ;
-  - nouvelle vérification après 30 s d'absence ;
-  - repli sur le code de l'appareil.
-- **Tailles d'écran, iPhone Duo et pliables** (HIG « Designing for iPhone Duo ») :
-  - écran large et bas (`max-width 1023px`, `max-height 720px`, rapport ≥ 3/5) : les onglets passent sur le côté, dans le même
-    ordre, avec symbole et libellé. C'est le cas d'un téléphone en paysage et de l'écran extérieur de l'iPhone Duo ;
-  - un petit téléphone en portrait (375 × 667) garde la barre du bas ;
-  - écran intérieur, pliable ouvert ou tablette : mise en page existante (barre du bas, ou barre latérale à partir de 1024 px) ;
-  - écran en deux segments horizontaux (`horizontal-viewport-segments: 2`) : navigation dans le segment de gauche, contenu dans
-    celui de droite, écart égal à la charnière ;
-  - les bandes « safe area » gauche et droite sont respectées ;
-  - les dimensions exactes de l'iPhone Duo n'ont pas pu être vérifiées ici : les seuils sont des choix, à ajuster dans
-    `app/globals.css` (variante `rail`).
-- **CI** : `.github/workflows/mobile.yml` construit l'APK de test et compile iOS sur un Mac GitHub. Si les secrets sont présents,
-  elle signe le bundle Google Play et envoie la build sur TestFlight (clé d'API App Store Connect, signature automatique).
-- **Projets natifs versionnés** (`mobile/android`, `mobile/ios`), comme le recommande Capacitor. La configuration copiée
-  (`capacitor.config.json`) et `www/` sont générées et ignorées.
+- **Vraie application native avec Expo SDK 58 / React Native**, pas une vue web autour du site. Une première version
+  Capacitor (coquille qui affichait le site) a été abandonnée à la demande de l'utilisateur, qui voulait une vraie application.
+  Expo garde un seul langage (TypeScript), produit des écrans natifs sur iOS et Android, se prévisualise depuis Windows (Expo Go,
+  aperçu web) et se construit dans le cloud (EAS) sans Mac.
+- **API JSON dédiée `/api/v1`** : le site repose sur des Server Actions, inutilisables depuis une application. Les règles restent
+  côté serveur et sont partagées avec le site :
+  - connexion : `lib/server/credentials.ts` (même limitation de débit, même 2FA administrateur que NextAuth) ;
+  - inscription, contrats, relevé du mois, bulletins (dépôt par `lib/server/payslip-upload.ts`, partagé avec la Server Action),
+    rapport PDF, compte (suppression comprise, exigée par l'App Store et Google Play) ;
+  - les pointages passent par la route existante `POST /api/sync` (même dédoublonnage par `clientId` que la file hors ligne).
+- **Jetons d'API** (`ApiToken`) plutôt que le cookie de session :
+  - `vmp_` + 32 octets aléatoires ; seule l'empreinte SHA-256 est stockée ;
+  - 90 jours, prolongés à l'usage (au plus une écriture par jour) ;
+  - invalidés avec les sessions (`sessionVersion` : changement de mot de passe, « déconnecter partout ») et à la suspension ;
+  - sur le téléphone, rangés dans le trousseau iOS / Keystore Android (`expo-secure-store`) ;
+  - `getSessionUser` accepte le jeton quand aucun cookie n'est présent ; `isSameOrigin` laisse passer une requête
+    `Bearer vmp_…` sans cookie (pas de CSRF possible sans cookie).
+- **CORS** limité à `/api/v1/*`, `/api/sync` et `/api/push/native`, sans `Allow-Credentials` : un autre site ne peut rien faire
+  sans le jeton. Nécessaire pour l'aperçu web d'Expo (port 8081) ; l'application installée n'en a pas besoin.
+- **Interface native** :
+  - barre d'onglets du système (`NativeTabs` d'Expo Router : UITabBar sur iPhone, barre Material 3 sur Android). Sur iPhone
+    Duo et iPad, c'est le système qui la place (en bas ou sur le côté) : aucune règle d'écran à maintenir ;
+  - grands titres iOS, feuilles modales, sélecteurs d'heure et de date du système, SF Symbols / Material Symbols ;
+  - contenu limité à 680 points de large et centré (tablette, écran déplié, paysage) ; toutes orientations ;
+  - couleurs reprises du site (oklch converties en hex), thème clair et sombre ; l'action principale garde le surligneur jaune ;
+  - textes agrandis jusqu'à 2,4× ; libellés VoiceOver / TalkBack sur les boutons à icône ;
+  - retours haptiques réservés au chrono, aux enregistrements et aux erreurs.
+- **Chrono** : le pointage est ouvert sur le serveur dès « Je commence ». La pause en cours n'est gardée que sur l'appareil ;
+  à la reprise, elle est ajoutée au pointage avec ses vraies heures, comme sur le site. Finir pendant une pause termine le
+  poste au début de la pause.
+- **Saisie d'un poste** : `src/lib/shift.ts` reprend les règles de `lib/time/breaks.ts` (fin avant le début = lendemain, pause
+  placée dans le poste, chevauchements refusés). Copie plutôt que partage : les modules du site importent l'alias `@/` du site,
+  incompatible avec celui de l'application. Le serveur revalide tout. Heures en heure locale du téléphone (le public est en France).
+- **Pas de calcul de paie dans l'application** : compteurs, paie attendue et contrôles viennent du serveur. Un seul moteur.
+- **Fonctions du téléphone** :
+  - verrouillage Face ID / Touch ID / empreinte, repli sur le code ; activer ou retirer le verrou demande une vérification ;
+    reverrouillage après 30 s en arrière-plan ;
+  - rappels de pointage : jeton APNs / FCM natif (`getDevicePushTokenAsync`) envoyé à `/api/push/native`, envoyés par
+    `scripts/send-reminders.ts` (`lib/push/native.ts`, sans SDK serveur) ;
+  - bulletin par appareil photo, photothèque ou fichier PDF, envoi multipart natif ; rapport PDF téléchargé puis feuille de
+    partage du système.
+- **Adresse du serveur** : `EXPO_PUBLIC_API_URL`, sinon en développement l'ordinateur qui fait tourner `expo start` (port 3000),
+  sinon `https://verifmapaie.fr`.
+- **Builds** : EAS (`mobile/eas.json`, profils development / preview / production). Les dossiers `ios/` et `android/` sont
+  générés (CNG) et ne sont pas versionnés.
+- **Site** : la variante CSS `rail` (onglets sur le côté en paysage) et les règles `horizontal-viewport-segments` ajoutées pour
+  la version Capacitor sont gardées : elles servent la PWA et le navigateur sur téléphone en paysage et sur écran plié.
 
 ## Limites connues
 
@@ -507,8 +512,12 @@ Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins 
 - **E-mails** : sans `SMTP_URL`, ils ne partent pas (affichés dans la console en développement).
 - **Tests sous Windows** : Vitest plante au démarrage (« reading 'config' ») quand on filtre des fichiers ou qu'on le lance depuis
   Git Bash ; la suite complète lancée depuis PowerShell fonctionne.
-- **Application mobile** : sans réseau, seule la page hors ligne s'affiche au lancement (le site n'est pas embarqué). Une fois
-  une page chargée, le pointage hors ligne du site fonctionne comme dans le navigateur. Sur iOS, la vue web n'a pas de service
-  worker : le cache hors ligne de la PWA n'y existe pas.
+- **Application mobile** :
+  - pas de mode hors ligne : sans réseau, les écrans affichent l'erreur et « Réessayer » (le site, lui, garde sa file hors ligne) ;
+  - écrans réduits à l'essentiel (pointage, heures, bulletins, compte) ; le reste (simulateur, congés, frais, import, export,
+    administration) s'ouvre sur le site depuis l'onglet Compte ;
+  - Face ID et notifications à distance ne fonctionnent pas dans Expo Go : il faut la version de développement (EAS) ;
+  - non testée sur un vrai téléphone ici : vérifiée par compilation des trois plateformes, typecheck, lint, expo-doctor et un
+    parcours complet dans l'aperçu web (inscription, contrat, chrono, poste de nuit, dépôt de bulletin, compte).
 - **Incarnation et appareil** : le chrono et la coupure en cours sont gardés dans le navigateur ; un admin qui incarne un compte depuis
   son propre navigateur partage cet état local.

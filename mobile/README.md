@@ -1,84 +1,87 @@
-# Application iOS et Android
+# VérifMaPaie — application mobile (iOS et Android)
 
-L'application est une coquille native (Capacitor 9) qui affiche le site VérifMaPaie et lui ajoute ce qu'un navigateur ne sait pas faire :
+Application native écrite avec **Expo SDK 58 / React Native** : vrais écrans natifs (barre d'onglets du
+système, en-têtes à grand titre sur iPhone, sélecteurs d'heure natifs, Face ID / empreinte, notifications,
+appareil photo). Ce n'est pas le site affiché dans une vue web : l'application parle au serveur par l'API
+JSON `/api/v1` (voir `app/api/v1/` à la racine du dépôt), avec un jeton gardé dans le trousseau du téléphone.
 
-| Fonction | Détail |
+| Onglet | Contenu |
 | --- | --- |
-| Notifications | Rappels de pointage par APNs (iOS) et FCM (Android), activés dans « Rappels » |
-| Verrouillage | Face ID, Touch ID, empreinte ou code de l'appareil, réglé dans « Mon compte » |
-| Fichiers | Rapports, exports et bulletins ouverts dans la feuille de partage (Fichiers, Drive, e-mail…) |
-| Navigation | Bouton retour Android, balayage depuis le bord gauche sur iOS, liens externes dans le navigateur intégré |
-| Retour haptique | Au début, à la pause et à la fin du pointage |
-| Mises à jour | Version minimale et dernière version réglées dans Admin › Application mobile |
-| Hors ligne | Page embarquée qui se recharge quand le réseau revient ; le pointage hors ligne du site continue de marcher |
+| Aujourd'hui | Chrono (je commence, pause non payée, je reprends, je termine), postes du jour, premier contrat |
+| Heures | Mois par mois : heures, nuit, dimanche, heures sup., paie attendue, alertes ; ajout et correction des postes avec pauses horodatées (postes de nuit compris) |
+| Bulletins | Dépôt par photo, photothèque ou PDF ; score, écarts expliqués, lignes lues, rapport PDF à partager |
+| Compte | Prénom, contrats, verrouillage Face ID / empreinte, rappels de pointage, déconnexion, suppression du compte |
 
-Toutes les tailles d'écran sont gérées par la mise en page du site :
-- **Portrait** : barre d'onglets en bas.
-- **Téléphone en paysage et écran extérieur de l'iPhone Duo** (écran large et bas) : onglets sur le côté.
-- **Écran intérieur de l'iPhone Duo, pliables ouverts et tablettes** : mise en page large.
-- **Écran plié en deux segments** : navigation d'un côté, contenu de l'autre, rien sous la charnière.
+Tous les téléphones : iPhone (y compris iPhone Duo, plié comme déplié : la barre d'onglets du système se place
+d'elle-même), iPad, Android (téléphones et pliables). Toutes orientations, thème clair et sombre, grandes tailles
+de texte.
 
-Le site détecte l'application grâce à son agent utilisateur (`VerifMaPaieApp/ios/1.0.0`). Le code côté site est dans `lib/native/` et `components/native/`.
+## Voir l'application depuis VS Code
 
-## Ce qu'il faut avant de publier
+1. Installer l'extension **Expo Tools** (VS Code la propose à l'ouverture du dossier `mobile`).
+2. Démarrer le serveur VérifMaPaie à la racine du dépôt (terminal 1) :
+   ```bash
+   npm run dev          # http://localhost:3000, base MySQL locale démarrée
+   ```
+3. Démarrer l'application (terminal 2) :
+   ```bash
+   cd mobile
+   npm install          # la première fois
+   npx expo start
+   ```
+4. Au choix :
+   - **Sur votre téléphone** : installez **Expo Go** (App Store / Play Store, version compatible SDK 58),
+     même Wi-Fi que l'ordinateur, puis scannez le QR code affiché dans le terminal (appareil photo sur
+     iPhone, Expo Go sur Android). L'application appelle automatiquement le serveur de l'ordinateur
+     (`http://<IP de l'ordinateur>:3000`). Si le Wi-Fi bloque : `npx expo start --tunnel`.
+   - **Dans VS Code** : appuyez sur `w` dans le terminal, puis ouvrez `http://localhost:8081` dans le
+     navigateur intégré (`Ctrl+Maj+P` → « Simple Browser: Show »). C'est un aperçu : les sélecteurs
+     d'heure deviennent des champs texte, pas de Face ID ni de notifications.
+   - **Émulateur Android** (Android Studio installé) : appuyez sur `a`.
 
-- **Android** : un compte Google Play Console (25 $ une fois). Pour les notifications, un projet Firebase (gratuit).
-- **iOS** : un compte Apple Developer Program (99 $ par an). La compilation se fait sur un Mac, ou sur le Mac de GitHub Actions (voir plus bas) : pas besoin d'en posséder un.
+Le pare-feu Windows doit laisser passer les ports 3000 et 8081 sur le réseau privé.
 
-## Construire
+Pour viser un autre serveur : `mobile/.env.local` avec `EXPO_PUBLIC_API_URL=https://verifmapaie.fr`.
 
-Le dossier `mobile/` a ses propres dépendances.
+### Ce qu'Expo Go ne fait pas
+
+Face ID et les notifications à distance demandent la **version de développement** de l'application
+(une vraie application installée, qui se recharge comme Expo Go) :
 
 ```bash
-cd mobile
-npm ci
-VMP_APP_URL=https://votre-domaine.fr npm run sync   # prépare www/ puis synchronise android/ et ios/
-npm run android                                      # ouvre Android Studio
-npm run ios                                          # ouvre Xcode (Mac)
+npx eas-cli@latest login
+npx eas-cli@latest build --profile development --platform ios      # ou android
+npx expo start --dev-client
 ```
 
-- **Icônes et écrans de lancement** : `npm run assets` les régénère à partir du logo.
-- **Version** : elle se lit dans `package.json` (`version`). Le numéro de build croissant est fourni par la CI.
-- **Windows** : `cap sync ios` échoue sur la création d'un lien symbolique, sauf en mode développeur. Synchronisez iOS sur le Mac ou laissez la CI le faire.
+## Publier sur l'App Store et le Play Store
 
-### Avec GitHub Actions (sans Mac)
+```bash
+npx eas-cli@latest build --profile production --platform all
+npx eas-cli@latest submit --platform ios       # App Store Connect
+npx eas-cli@latest submit --platform android   # Google Play Console
+```
 
-Le workflow `.github/workflows/mobile.yml` se lance depuis l'onglet Actions (« Applications mobiles ») ou avec un tag `mobile-v1.0.0`.
+- Identifiant : `fr.verifmapaie.app` (iOS et Android), version dans `app.json`.
+- Notifications : clé APNs (`.p8`) et compte de service Firebase côté **serveur** (`APNS_*`, `FCM_SERVICE_ACCOUNT`
+  dans le `.env` du serveur) ; `google-services.json` côté application Android, à ne jamais committer.
+- Le serveur doit avoir appliqué les migrations `native_push` et `api_tokens` (`npx prisma migrate deploy`).
+- Les dossiers `ios/` et `android/` sont générés par Expo (Continuous Native Generation) : on ne les modifie
+  pas à la main, tout se règle dans `app.json`.
 
-Sans aucun secret, il produit :
-- un **APK de test**, installable directement sur un téléphone Android (artefact `verifmapaie-android-test-apk`) ;
-- une **compilation iOS** pour simulateur, qui vérifie que tout compile.
+## Vérifications
 
-Avec les secrets listés en tête du fichier, il produit en plus :
-- le **bundle Google Play signé** (`.aab`) ;
-- une **build iOS envoyée sur TestFlight**.
+```bash
+npm run typecheck
+npm run lint
+npx expo-doctor
+```
 
-Une seule variable est obligatoire : `VMP_APP_URL`.
+## Organisation
 
-## Notifications
-
-**Android (FCM)**
-1. Créez un projet Firebase et ajoutez une application Android `fr.verifmapaie.app`.
-2. Téléchargez `google-services.json` dans `mobile/android/app/` (ou le secret `GOOGLE_SERVICES_JSON_BASE64` pour la CI).
-3. Côté serveur : Paramètres du projet › Comptes de service › Générer une clé privée. Collez le JSON dans `FCM_SERVICE_ACCOUNT` (dans `.env`, tel quel ou encodé en base64).
-
-**iOS (APNs)**
-1. Dans Apple Developer › Keys, créez une clé avec « Apple Push Notifications service ».
-2. Côté serveur, renseignez :
-   - `APNS_KEY_ID`, `APNS_TEAM_ID` ;
-   - `APNS_PRIVATE_KEY` : le contenu du `.p8`, les retours à la ligne remplacés par `\n`.
-3. Mettez `APNS_ENV=sandbox` seulement pour une app lancée depuis Xcode.
-
-Les rappels partent avec le script planifié habituel (`npm run reminders`). Aucune donnée personnelle n'est envoyée à Apple ou Google : un titre, un texte générique et le lien `/app`.
-
-## Publication
-
-- **Google Play** :
-  1. Créez l'application.
-  2. Envoyez le `.aab` en test interne, remplissez la fiche (captures, politique de confidentialité : `/confidentialite`) et la section « Sécurité des données ».
-  3. Passez en production.
-- **App Store** :
-  1. Créez l'app `fr.verifmapaie.app` dans App Store Connect.
-  2. La CI envoie la build sur TestFlight. Testez-la, puis soumettez-la avec la fiche, les captures et les détails de confidentialité.
-  3. Indiquez un compte de démonstration à l'équipe de revue (bouton « Essayer la démo » du site).
-- **Après la mise en ligne** : collez les liens des stores dans Admin › Application mobile. C'est là aussi qu'on fixe la version minimale qui force la mise à jour.
+```
+src/app/            écrans (Expo Router) : (auth) connexion/inscription, (tabs) les 4 onglets, modales
+src/components/     boutons, champs, listes, sélecteur d'heure, écran de verrouillage
+src/lib/            API (jeton Bearer), session, chrono, calcul des postes et pauses, notifications, fichiers
+src/constants/      couleurs (reprises du site, clair et sombre)
+```

@@ -5,12 +5,29 @@ import { getMaintenance } from "@/lib/server/settings";
 /**
  * Proxy (ex-middleware) :
  * - mode maintenance (sauf /admin et l'authentification) ;
- * - redirection rapide vers la connexion si aucun cookie de session n'est présent.
+ * - redirection rapide vers la connexion si aucun cookie de session n'est présent ;
+ * - CORS de l'API mobile (aperçu web d'Expo) : sans cookies, seul le jeton « Bearer » authentifie.
  * La vraie vérification d'accès est faite au plus près des données (lib/server/dal.ts).
  */
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
 
+const MOBILE_API = /^\/api\/(v1\/|sync$|push\/native$)/;
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, x-vmp-client",
+  "Access-Control-Max-Age": "600",
+};
+
 export async function proxy(req: NextRequest) {
+  if (!MOBILE_API.test(req.nextUrl.pathname)) return route(req);
+  if (req.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: CORS });
+  const res = await route(req);
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+}
+
+async function route(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdmin = pathname.startsWith("/admin");
   // Authentification et configuration de l'application mobile : joignables pendant la maintenance

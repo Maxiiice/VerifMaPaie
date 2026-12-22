@@ -3,52 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { sniffMime } from "@/lib/payslip/extract";
 import { requireUser } from "@/lib/server/dal";
-import { logError } from "@/lib/server/log";
-import { analyzePayslip, runCheck } from "@/lib/server/payslips";
-import { rateLimit } from "@/lib/server/rate-limit";
-import { putEncrypted, removeStored } from "@/lib/server/storage";
-import { todayKey } from "@/lib/time/tz";
-import { correctionSchema, MAX_UPLOAD_BYTES, toleranceSchema } from "@/lib/validation/payslip";
+import { createPayslipFromUpload } from "@/lib/server/payslip-upload";
+import { runCheck } from "@/lib/server/payslips";
+import { removeStored } from "@/lib/server/storage";
+import { correctionSchema, toleranceSchema } from "@/lib/validation/payslip";
 import type { FormState } from "@/lib/validation/auth";
 
 export async function uploadPayslipAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
-  const limit = await rateLimit(`upload:${user.id}`, 30, 3600);
-  if (!limit.ok) return { error: "Trop d'envois en peu de temps. Réessayez dans une heure." };
-
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { fieldErrors: { file: ["Choisissez un fichier PDF ou une photo du bulletin."] } };
-  if (file.size > MAX_UPLOAD_BYTES) return { fieldErrors: { file: ["Le fichier dépasse 10 Mo."] } };
-  const buf = Buffer.from(await file.arrayBuffer());
-  const mime = sniffMime(buf);
-  if (!mime) return { fieldErrors: { file: ["Format non pris en charge : PDF, PNG, JPEG ou WebP uniquement."] } };
-
-  const contractId = String(formData.get("contractId") ?? "");
-  if (contractId && !(await db.contract.count({ where: { id: contractId, userId: user.id } }))) return { error: "Contrat introuvable." };
-  const month = String(formData.get("month") ?? "");
-  const hasMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
-
-  const fileKey = await putEncrypted(buf);
-  const payslip = await db.payslip.create({
-    data: {
-      userId: user.id,
-      contractId: contractId || null,
-      periodMonth: new Date(`${hasMonth ? month : todayKey().slice(0, 7)}-01T00:00:00Z`),
-      fileKey,
-      fileName: file.name.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 200) || "bulletin",
-      mimeType: mime,
-      fileSize: file.size,
-    },
-  });
-  try {
-    await analyzePayslip(payslip.id, hasMonth);
-  } catch (e) {
-    await logError({ message: `Analyse de bulletin : ${e instanceof Error ? e.message : String(e)}`, stack: e instanceof Error ? e.stack : null, path: "/app/bulletins/nouveau", userId: user.id });
-  }
+  const r = await createPayslipFromUpload(user.id, formData.get("file"), String(formData.get("contractId") ?? ""), String(formData.get("month") ?? ""), "/app/bulletins/nouveau");
+  if (!r.ok) return r.field ? { fieldErrors: { [r.field]: [r.error] } } : { error: r.error };
   revalidatePath("/app/bulletins");
-  redirect(`/app/bulletins/${payslip.id}`);
+  redirect(`/app/bulletins/${r.id}`);
 }
 
 export type CorrectionResult = { ok: boolean; message: string; issues?: string[] };

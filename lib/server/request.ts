@@ -13,6 +13,8 @@ export async function clientIp(): Promise<string> {
  * l'en-tête Origin doit correspondre à l'hôte servi. (Les Server Actions ont déjà ce contrôle.)
  */
 export function isSameOrigin(req: Request): boolean {
+  // Application mobile authentifiée par jeton : aucun cookie envoyé, donc pas de CSRF possible
+  if (/^Bearer\s+vmp_/.test(req.headers.get("authorization") ?? "") && !req.headers.get("cookie")?.includes("authjs.session-token")) return true;
   const origin = req.headers.get("origin");
   if (!origin) return req.method === "GET" || req.method === "HEAD";
   try {
