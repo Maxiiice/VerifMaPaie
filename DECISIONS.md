@@ -415,6 +415,27 @@ Les limites connues sont regroupées à la fin.
 - Pas encore fait (dépend de l'application) : authentification par jeton pour l'API mobile (la session actuelle est un cookie),
   notifications push natives (APNs / FCM).
 
+### Bulletins d'agence d'intérim : lecture corrigée (dictionnaire v3)
+
+Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins d'intérim venaient de la lecture, pas des bulletins :
+
+- **Tableau « Base | Taux salarial | Part salarié | Part employeur »** : il n'y a pas de colonne de taux patronal. Quand le
+  document a cet en-tête, une cotisation sans taux salarial (aucun pourcentage) n'a qu'une base et une part employeur ; elle n'est
+  plus comptée comme une retenue salariale.
+- **Nombre collé au libellé** : « Tranche 1 1 166,32 » est relu comme le libellé « Tranche 1 » et une base de 1 166,32.
+- **Nouveaux codes** :
+  - `PAID_ABSENCE` : congés pris, férié chômé ; ils font partie du brut ;
+  - `CET_DEPOSIT` : mise en CET, retirée du brut (nouvelle nature « Retiré du brut ») ;
+  - `CET_PAYMENT` : paiement du CET, dans le brut ;
+  - `ADVANCE` : acompte déjà versé, retiré du net (nouvelle nature « Acomptes ») ; net avant impôt = brut − cotisations − acompte ;
+  - `CONTRIB_RELIEF` : allègement de cotisations salariales, vient en moins des cotisations.
+- **Synonymes par défaut v3** : « prise de conges », « ferie chome », « mise en cet », « paiement cet » et « acompte » étaient
+  ignorés. Ils reçoivent leur nouveau code. En base, l'ancienne entrée n'est retirée que si elle a encore l'ancien code par défaut ;
+  une modification faite dans l'administration est gardée.
+- **Relecture** : Admin › Parser › « Relire tous les bulletins ». Le texte chiffré déjà extrait est relu, sans nouvel envoi de
+  fichier, pour les bulletins lus automatiquement et jamais corrigés à la main ; les contrôles sont relancés. Les libellés non
+  reconnus que le dictionnaire couvre désormais sont marqués résolus (journal `PARSER_REPARSE_ALL`).
+
 ## Limites connues
 
 - **Plateforme** : une seule plateforme par compte et par jour (celle de la première visite).

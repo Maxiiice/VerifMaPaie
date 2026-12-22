@@ -26,8 +26,10 @@ type Totals = { gross: number | null; netBeforeTax: number | null; withholding: 
 const KIND_LABELS: Record<CodeKind, string> = {
   REMUNERATION: "Rémunération",
   END_OF_CONTRACT: "Fin de contrat",
+  DEDUCTION: "Retiré du brut",
   CONTRIBUTION: "Cotisations",
   TAX: "Impôt",
+  ADVANCE: "Acomptes",
   EXPENSE: "Frais",
   TOTAL: "Totaux",
   IGNORE: "Autre",

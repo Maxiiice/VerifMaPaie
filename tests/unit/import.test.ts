@@ -182,9 +182,9 @@ Impôt sur le revenu prélevé à la source 0,00 0,00 0,00`,
     expect(p.period).toBe("2026-01");
     expect(code("INDEMN. FIN MISSION")).toBe("IFM");
     expect(code("399 CONGES PAYES")).toBe("ICCP");
-    expect(code("Prise de CONGES")).toBe("IGNORE");
-    expect(code("Mise en CET")).toBe("IGNORE");
-    expect(code("Paiement CET")).toBe("IGNORE");
+    expect(code("Prise de CONGES")).toBe("PAID_ABSENCE");
+    expect(code("Mise en CET")).toBe("CET_DEPOSIT");
+    expect(code("Paiement CET")).toBe("CET_PAYMENT");
     expect(code("CSG non imposable")).toBe("CONTRIB");
     expect(code("CSG/CRDS imposable")).toBe("CONTRIB");
     expect(code("prélevé à la source")).toBe("PAS");

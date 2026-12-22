@@ -5,7 +5,8 @@
  * Aucun taux ici : uniquement la nature de chaque ligne.
  */
 
-export type CodeKind = "REMUNERATION" | "END_OF_CONTRACT" | "CONTRIBUTION" | "TAX" | "EXPENSE" | "TOTAL" | "IGNORE";
+/** DEDUCTION : retiré du brut (mise en CET) ; ADVANCE : déjà versé, retiré du net (acompte). */
+export type CodeKind = "REMUNERATION" | "END_OF_CONTRACT" | "DEDUCTION" | "CONTRIBUTION" | "TAX" | "ADVANCE" | "EXPENSE" | "TOTAL" | "IGNORE";
 
 /** `percent` : le taux de la ligne s'exprime en % de la base (sinon en € par unité). */
 export const PAYSLIP_CODES = {
@@ -18,11 +19,16 @@ export const PAYSLIP_CODES = {
   HOLIDAY_PREMIUM: { label: "Majoration jour férié", kind: "REMUNERATION", percent: false },
   ON_CALL: { label: "Astreinte", kind: "REMUNERATION", percent: false },
   BONUS: { label: "Prime", kind: "REMUNERATION", percent: false },
+  PAID_ABSENCE: { label: "Absence payée (congés pris, férié chômé)", kind: "REMUNERATION", percent: false },
+  CET_PAYMENT: { label: "Paiement du CET (épargne versée)", kind: "REMUNERATION", percent: false },
+  CET_DEPOSIT: { label: "Mise en CET (épargne retirée du brut)", kind: "DEDUCTION", percent: false },
   IFM: { label: "Indemnité de fin de mission", kind: "END_OF_CONTRACT", percent: true },
   PRECARITY: { label: "Indemnité de précarité", kind: "END_OF_CONTRACT", percent: true },
   ICCP: { label: "Indemnité compensatrice de congés payés", kind: "END_OF_CONTRACT", percent: true },
   CONTRIB: { label: "Cotisation", kind: "CONTRIBUTION", percent: true },
+  CONTRIB_RELIEF: { label: "Réduction de cotisations salariales (heures sup…)", kind: "CONTRIBUTION", percent: true },
   PAS: { label: "Prélèvement à la source", kind: "TAX", percent: true },
+  ADVANCE: { label: "Acompte déjà versé", kind: "ADVANCE", percent: false },
   MEAL_ALLOWANCE: { label: "Indemnité de panier", kind: "EXPENSE", percent: false },
   KM_ALLOWANCE: { label: "Indemnité kilométrique", kind: "EXPENSE", percent: false },
   TOTAL_GROSS: { label: "Total brut", kind: "TOTAL", percent: false },
@@ -56,7 +62,19 @@ export const HOUR_CODES: PayslipCode[] = ["BASE_HOURS", "OVERTIME", "COMPLEMENTA
  * Version des synonymes par défaut : quand elle augmente, les synonymes manquants sont ajoutés au
  * dictionnaire en base (sans toucher à ceux modifiés depuis l'administration).
  */
-export const DEFAULT_SYNONYMS_VERSION = 2;
+export const DEFAULT_SYNONYMS_VERSION = 3;
+
+/**
+ * Synonymes par défaut dont le code a changé d'une version à l'autre : remplacés en base
+ * seulement s'ils ont encore l'ancien code (une modification faite dans l'administration est gardée).
+ */
+export const CHANGED_DEFAULT_SYNONYMS: { pattern: string; from: PayslipCode; to: PayslipCode }[] = [
+  { pattern: "prise de conges", from: "IGNORE", to: "PAID_ABSENCE" },
+  { pattern: "ferie chome", from: "IGNORE", to: "PAID_ABSENCE" },
+  { pattern: "mise en cet", from: "IGNORE", to: "CET_DEPOSIT" },
+  { pattern: "paiement cet", from: "IGNORE", to: "CET_PAYMENT" },
+  { pattern: "acompte", from: "IGNORE", to: "ADVANCE" },
+];
 
 export const DEFAULT_SYNONYMS: { pattern: string; code: PayslipCode; isRegex?: boolean }[] = [
   // v2 — bulletins d'intérim (lignes numérotées « 001 HEURES NORMALES », CET, CSG « imposable à l'impôt sur le revenu »)
@@ -67,11 +85,15 @@ export const DEFAULT_SYNONYMS: { pattern: string; code: PayslipCode; isRegex?: b
   { pattern: "accidents du travail", code: "CONTRIB" },
   { pattern: "fin mission", code: "IFM" },
   { pattern: "conges payes", code: "ICCP" },
-  { pattern: "prise de conges", code: "IGNORE" },
-  { pattern: "mise en cet", code: "IGNORE" },
-  { pattern: "paiement cet", code: "IGNORE" },
-  { pattern: "acompte", code: "IGNORE" },
-  { pattern: "ferie chome", code: "IGNORE" },
+  // v3 — CET, congés pris et acompte comptés dans les totaux
+  { pattern: "prise de conges", code: "PAID_ABSENCE" },
+  { pattern: "allegements des cotisations", code: "CONTRIB_RELIEF" },
+  { pattern: "reduction de cotisations salariales", code: "CONTRIB_RELIEF" },
+  { pattern: "mise en cet", code: "CET_DEPOSIT" },
+  { pattern: "paiement cet", code: "CET_PAYMENT" },
+  { pattern: "acompte", code: "ADVANCE" },
+  { pattern: "avance sur salaire", code: "ADVANCE" },
+  { pattern: "ferie chome", code: "PAID_ABSENCE" },
   { pattern: "^(per|cum)$", code: "IGNORE", isRegex: true },
   { pattern: "complementaire tranche", code: "CONTRIB" },
   { pattern: "heures formation", code: "BASE_HOURS" },

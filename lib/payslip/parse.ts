@@ -212,6 +212,15 @@ export function assignColumns(nums: Tok[]): Cols {
       labelSuffix: lead.map((t) => t.text).join(" "),
     };
   }
+  // « Tranche 1 166,32 » : le « 1 » du libellé a été lu comme chiffre des milliers de la base
+  const glued = /^(\d{1,3})[\s\u00a0\u202f](\d{3}[.,]\d+)$/.exec(nums[0].text);
+  if (glued && v.length >= 3) {
+    const base = parseFrenchNumber(glued[2]);
+    if (base != null && consistent(base, v[1], v[2])) {
+      const rest = v.slice(3);
+      return { base, rate: v[1], amount: v[2], employerRate: rest.length >= 2 ? rest[0] : null, employerAmount: rest.length >= 2 ? rest[1] : (rest[0] ?? null), labelSuffix: glued[1] };
+    }
+  }
   // Pas de triplet cohérent : ordre des colonnes par défaut (corrigeable à l'écran)
   return { base: v[0], rate: v[1], amount: v[2], employerRate: v[3] ?? null, employerAmount: v[4] ?? null, labelSuffix: "" };
 }
@@ -256,6 +265,9 @@ export function totalsFromLines(lines: ParsedLine[]): PayslipTotals {
 /** Analyse complète d'un texte de bulletin. */
 export function parsePayslipText(text: string, rules: SynonymRule[]): ParsedPayslip {
   const match = compileSynonyms(rules);
+  // Tableau sans colonne « taux employeur » (Base | Taux salarial | Part salarié | Part employeur) : une
+  // cotisation avec la base et un seul montant, sans taux salarial, n'a qu'une part employeur.
+  const employerOnlyAmounts = /taux salari\w*\s+part salari\w*\s+part employeur/.test(normalizeLabel(text));
   const lines: ParsedLine[] = [];
   const unrecognized = new Set<string>();
   for (const raw of text.split(/\r?\n/)) {
@@ -265,6 +277,10 @@ export function parsePayslipText(text: string, rules: SynonymRule[]): ParsedPays
     if (!nums.some((n) => n.decimal)) continue;
     const code = match(label);
     const cols = assignColumns(nums);
+    if (employerOnlyAmounts && code === "CONTRIB" && !nums.some((n) => n.percent)) {
+      if (nums.length === 1) Object.assign(cols, { base: cols.amount, amount: null });
+      else if (nums.length === 2) Object.assign(cols, { employerAmount: cols.amount, amount: null });
+    }
     const rawLabel = `${label}${cols.labelSuffix ? ` ${cols.labelSuffix}` : ""}`.slice(0, 255);
     lines.push({
       position: lines.length,

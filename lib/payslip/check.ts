@@ -60,7 +60,7 @@ export function labelSimilarity(a: string, b: string): number {
 
 const isDeduction = (code: string | null) => {
   const k = kindOf(code);
-  return k === "CONTRIBUTION" || k === "TAX";
+  return k === "CONTRIBUTION" || k === "TAX" || k === "DEDUCTION" || k === "ADVANCE";
 };
 
 /** Montant signé utile : retenues en valeur absolue, rémunérations telles quelles. */
@@ -71,7 +71,7 @@ function arithmetic(lines: CheckLine[], tol: number, within: (a: number, b: numb
   for (const l of lines) {
     if (l.base == null || l.rate == null || l.amount == null) continue;
     const k = kindOf(l.code);
-    if (k === "TOTAL" || k === "IGNORE") continue;
+    if (k === "TOTAL" || k === "IGNORE" || k === "DEDUCTION" || k === "ADVANCE") continue;
     const absolute = round2(Math.abs(l.base * l.rate));
     const percent = round2(Math.abs((l.base * l.rate) / 100));
     const actual = Math.abs(l.amount);
@@ -99,8 +99,11 @@ function totals(lines: CheckLine[], t: PayslipTotals, tol: number, within: (a: n
   const hint = unknown ? ` ${unknown} ligne(s) non reconnue(s) peuvent expliquer l'écart : indiquez leur nature dans la correction.` : "";
   const sumOf = (pick: (l: CheckLine) => boolean) => round2(lines.filter(pick).reduce((s, l) => s + (value(l) ?? 0), 0));
   const remuneration = lines.filter((l) => ["REMUNERATION", "END_OF_CONTRACT"].includes(kindOf(l.code) ?? ""));
-  const gross = sumOf((l) => remuneration.includes(l));
-  const contributions = sumOf((l) => l.code === "CONTRIB");
+  // Mise en CET : épargne retirée du brut
+  const gross = round2(sumOf((l) => remuneration.includes(l)) - sumOf((l) => kindOf(l.code) === "DEDUCTION"));
+  const advances = sumOf((l) => kindOf(l.code) === "ADVANCE");
+  // Réduction salariale (heures sup) : vient en moins des cotisations
+  const contributions = round2(sumOf((l) => l.code === "CONTRIB") - sumOf((l) => l.code === "CONTRIB_RELIEF"));
   const pas = sumOf((l) => l.code === "PAS");
   const expenses = sumOf((l) => kindOf(l.code) === "EXPENSE");
 
@@ -125,7 +128,7 @@ function totals(lines: CheckLine[], t: PayslipTotals, tol: number, within: (a: n
 
   if (remuneration.length) push("SUM_GROSS", "Salaire brut", gross, t.gross, "des lignes de rémunération");
   if (t.gross != null && (contributions > 0 || t.netBeforeTax != null)) {
-    push("SUM_NET", "Net avant impôt", round2(t.gross - contributions), t.netBeforeTax, "« brut − cotisations salariales »");
+    push("SUM_NET", "Net avant impôt", round2(t.gross - contributions - advances), t.netBeforeTax, advances ? "« brut − cotisations salariales − acompte déjà versé »" : "« brut − cotisations salariales »");
   }
   if (t.netBeforeTax != null && t.netPaid != null) {
     push("SUM_NET_PAID", "Net payé", round2(t.netBeforeTax - pas + expenses), t.netPaid, "« net avant impôt − prélèvement à la source + frais »");

@@ -11,6 +11,7 @@ import { CONTENT_TAG } from "@/lib/server/content";
 import { requireAdmin } from "@/lib/server/dal";
 import { sendTemplatedEmail } from "@/lib/server/mailer";
 import { invalidateSettings } from "@/lib/server/settings";
+import { reparseAllPayslips } from "@/lib/server/payslips";
 import { MOBILE_SETTING_KEY, mobileSettingsSchema } from "@/lib/server/mobile-app";
 import { compareVersions } from "@/lib/client-platform";
 import { removeStored } from "@/lib/server/storage";
@@ -229,6 +230,14 @@ export async function dismissUnrecognizedAction(fd: FormData) {
   await requireAdmin();
   await db.unrecognizedLabel.updateMany({ where: { id: String(fd.get("id") ?? "") }, data: { resolved: true } });
   revalidatePath("/admin/parser");
+}
+
+export async function reparsePayslipsAction(): Promise<FormState> {
+  const admin = await requireAdmin();
+  const r = await reparseAllPayslips();
+  await audit(admin, { action: "PARSER_REPARSE_ALL", targetType: "Payslip", reason: "Relecture des bulletins avec le dictionnaire actuel", metadata: r });
+  revalidatePath("/admin/parser");
+  return { ok: true, message: `${r.done} bulletin(s) relu(s) et recontrôlé(s)${r.failed ? `, ${r.failed} en échec` : ""}.` };
 }
 
 /* ---------- Système ---------- */

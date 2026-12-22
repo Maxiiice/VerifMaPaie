@@ -11,8 +11,8 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { PAYSLIP_CODES, PAYSLIP_CODE_KEYS } from "@/lib/payslip/codes";
 import { tableParams } from "@/lib/server/admin-table";
 import { requireAdmin } from "@/lib/server/dal";
-import { getSynonymRules } from "@/lib/server/payslips";
-import { deleteSynonymAction, dismissUnrecognizedAction, saveSynonymAction, toggleSynonymAction } from "../actions";
+import { resolveRecognizedLabels } from "@/lib/server/payslips";
+import { deleteSynonymAction, dismissUnrecognizedAction, reparsePayslipsAction, saveSynonymAction, toggleSynonymAction } from "../actions";
 
 export const metadata = { title: "Parser" };
 
@@ -33,7 +33,8 @@ function CodeSelect({ id, defaultValue }: { id: string; defaultValue?: string })
 
 export default async function ParserPage({ searchParams }: PageProps<"/admin/parser">) {
   await requireAdmin();
-  await getSynonymRules(); // copie le dictionnaire par défaut au premier passage
+  // Copie le dictionnaire par défaut au premier passage, retire de la file les libellés désormais reconnus
+  await resolveRecognizedLabels();
   const p = tableParams(await searchParams, { sorts: ["pattern", "code", "updatedAt"] as const, defaultSort: "code", defaultDir: "asc", filters: ["code", "active"], pageSize: 30 });
   const where: Prisma.SynonymEntryWhereInput = {
     ...(p.q ? { pattern: { contains: p.q } } : {}),
@@ -53,6 +54,19 @@ export default async function ParserPage({ searchParams }: PageProps<"/admin/par
         title="Parser"
         description="Le dictionnaire relie un libellé de bulletin (normalisé : minuscules, sans accents) à un code canonique. Le motif le plus long l'emporte. Les modifications s'appliquent aux prochaines analyses."
       />
+
+      <section aria-labelledby="reparse-title" className="mb-8 rounded-2xl border bg-card p-5">
+        <h2 id="reparse-title" className="mb-1 text-xl font-semibold">
+          Relire les bulletins déjà déposés
+        </h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Après une mise à jour du dictionnaire ou de la lecture, relit tous les bulletins à partir de leur texte déjà extrait et relance
+          leurs contrôles. Les bulletins corrigés ou saisis à la main ne sont pas modifiés.
+        </p>
+        <ActionForm action={reparsePayslipsAction} submitLabel="Relire tous les bulletins" variant="outline">
+          {null}
+        </ActionForm>
+      </section>
 
       <section aria-labelledby="queue-title">
         <h2 id="queue-title" className="mb-3 text-xl font-semibold">
