@@ -25,7 +25,9 @@ test("inscription → onboarding (contrat) → saisie manuelle → calendrier", 
   await page.goto("/app/heures/nouveau?jour=2026-03-10");
   await page.getByLabel("Début").fill("08:00");
   await page.getByLabel("Fin", { exact: true }).fill("17:00");
-  await page.getByLabel("Pause non payée (minutes)").fill("60");
+  await page.getByRole("button", { name: "Ajouter une pause non payée" }).click();
+  await page.getByLabel("Pause de").fill("12:00");
+  await page.getByLabel("jusqu'à").fill("13:00");
   await page.getByRole("button", { name: "Ajouter le pointage" }).click();
   await expect(page).toHaveURL(/jour=2026-03-10/, { timeout: 20_000 });
   await expect(page.getByText("08:00 – 17:00")).toBeVisible();
@@ -39,22 +41,25 @@ test("poste de nuit avec pause non payée (saisie et chrono), formulaire vierge 
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/app/, { timeout: 20_000 });
 
-  // Dimanche 12 avril 2026 : 19:00 → 03:00 avec 30 min de pause non payée = un seul pointage de 7 h 30.
+  // Dimanche 12 avril 2026 : 19:00 → 03:00, pause de 23:45 à 00:15 = un seul pointage de 7 h 30, dont 4 h 45 le dimanche.
   await page.goto("/app/heures/nouveau?jour=2026-04-12");
   await page.getByLabel("Début").fill("19:00");
   await page.getByLabel("Fin", { exact: true }).fill("03:00");
   await expect(page.getByText("Fin le lendemain (nuit).")).toBeVisible();
-  await page.getByLabel("Pause non payée (minutes)").fill("30");
+  await page.getByRole("button", { name: "Ajouter une pause non payée" }).click();
+  await page.getByLabel("Pause de").fill("23:45");
+  await page.getByLabel("jusqu'à").fill("00:15");
   await page.getByRole("button", { name: "Ajouter le pointage" }).click();
   await expect(page).toHaveURL(/jour=2026-04-12/, { timeout: 20_000 });
   await expect(page.getByText("19:00 – 03:00")).toBeVisible();
   await expect(page.getByText("7 h 30").first()).toBeVisible();
+  await expect(page.getByText(/pause 30 min \(23:45–00:15\)/)).toBeVisible();
 
   // Nouvelle saisie depuis le relevé : le formulaire repart à zéro (pas la saisie précédente).
   await page.getByRole("link", { name: "Ajouter" }).first().click();
   await expect(page).toHaveURL(/heures\/nouveau/, { timeout: 20_000 });
   await expect(page.getByLabel("Début")).toHaveValue("08:00");
-  await expect(page.getByLabel("Pause non payée (minutes)")).toHaveValue("30");
+  await expect(page.getByRole("group", { name: "Pause 1" })).toHaveCount(0);
 
   // Chrono : je commence, pause non payée, je reprends, je termine : un seul pointage.
   await page.goto("/app");

@@ -21,7 +21,10 @@ export type EntryInput = {
   id: string;
   start: Date;
   end: Date | null;
+  /** Total des pauses non payées, pauses avec horaire comprises */
   breakMinutes: number;
+  /** Pauses avec leurs heures : retirées exactement à ce moment-là (nuit, dimanche, minuit) */
+  breaks?: { start: Date; end: Date }[] | null;
   kind: EntryKind;
 };
 
@@ -71,23 +74,46 @@ type Piece = { date: string; start: number; end: number; minutes: number; kind: 
 
 const MINUTE = 60_000;
 
-/** Découpe un pointage en morceaux par jour parisien, pause retirée au prorata. */
+/** Intervalles travaillés : le pointage moins ses pauses avec horaire. */
+export function workedIntervals(start: number, end: number, breaks: EntryInput["breaks"]): [number, number][] {
+  const cuts = (breaks ?? [])
+    .map((b) => [Math.max(start, b.start.getTime()), Math.min(end, b.end.getTime())] as [number, number])
+    .filter(([a, b]) => b > a)
+    .sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  let cursor = start;
+  for (const [a, b] of cuts) {
+    if (a > cursor) out.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (end > cursor) out.push([cursor, end]);
+  return out;
+}
+
+/**
+ * Découpe un pointage en morceaux par jour parisien. Les pauses avec horaire sont retirées à leur
+ * place exacte ; le reste de la pause (sans horaire) est retiré au prorata.
+ */
 export function splitEntry(entry: EntryInput, now: Date = new Date()): Piece[] {
   const endDate = entry.end ?? now;
   const start = entry.start.getTime();
   const end = endDate.getTime();
   if (!(end > start)) return [];
+  const intervals = workedIntervals(start, end, entry.breaks);
   const raw: { date: string; start: number; end: number }[] = [];
-  let cursor = start;
-  while (cursor < end) {
-    const key = dayKey(new Date(cursor));
-    const nextMidnight = fromParisLocal(addDays(key, 1)).getTime();
-    const segEnd = Math.min(end, nextMidnight);
-    raw.push({ date: key, start: cursor, end: segEnd });
-    cursor = segEnd;
+  for (const [iStart, iEnd] of intervals) {
+    let cursor = iStart;
+    while (cursor < iEnd) {
+      const key = dayKey(new Date(cursor));
+      const nextMidnight = fromParisLocal(addDays(key, 1)).getTime();
+      const segEnd = Math.min(iEnd, nextMidnight);
+      raw.push({ date: key, start: cursor, end: segEnd });
+      cursor = segEnd;
+    }
   }
-  const total = (end - start) / MINUTE;
-  const brk = Math.min(Math.max(entry.breakMinutes, 0), total);
+  const total = raw.reduce((t, r) => t + (r.end - r.start) / MINUTE, 0);
+  const timed = (end - start) / MINUTE - total;
+  const brk = Math.min(Math.max(entry.breakMinutes - timed, 0), total);
   return raw.map((s) => {
     const dur = (s.end - s.start) / MINUTE;
     return {

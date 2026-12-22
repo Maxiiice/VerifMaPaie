@@ -15,6 +15,7 @@ import { aggregate, summarizeDays } from "@/lib/time/compute";
 import { holidayName } from "@/lib/time/holidays";
 import { readAlertSettings } from "@/lib/time/limits";
 import { addDays, dayKey, fromParisLocal, weekStartKey } from "@/lib/time/tz";
+import { readBreaks } from "@/lib/time/breaks";
 
 export const metadata = { title: "Aujourd'hui" };
 
@@ -49,6 +50,7 @@ export default async function TodayPage() {
       start: e.start.toISOString(),
       end: e.end?.toISOString() ?? null,
       breakMinutes: e.breakMinutes,
+      breaks: readBreaks(e.breaks)?.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })) ?? null,
       kind: e.kind,
       note: e.note,
       contractLabel: e.contract.label,
@@ -112,6 +114,7 @@ export default async function TodayPage() {
                       missionId: running.missionId,
                       kind: running.kind,
                       breakMinutes: running.breakMinutes,
+                      breaks: readBreaks(running.breaks)?.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })),
                     }
                   : null
               }

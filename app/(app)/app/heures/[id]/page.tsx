@@ -4,6 +4,7 @@ import { EntryForm } from "@/components/hours/entry-form";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/server/dal";
 import { contractsForForms } from "@/lib/server/contracts-for-forms";
+import { breakMinutesOf, readBreaks, toPauseInputs } from "@/lib/time/breaks";
 import { dayKey, timeOfDay } from "@/lib/time/tz";
 
 export const metadata = { title: "Modifier un pointage" };
@@ -13,6 +14,7 @@ export default async function EditEntryPage({ params }: PageProps<"/app/heures/[
   const user = await requireUser();
   const [entry, contracts] = await Promise.all([db.timeEntry.findFirst({ where: { id, userId: user.id } }), contractsForForms(user.id, true)]);
   if (!entry) notFound();
+  const breaks = readBreaks(entry.breaks);
   return (
     <>
       <PageHeader eyebrow="Heures" title="Modifier le pointage" />
@@ -26,7 +28,8 @@ export default async function EditEntryPage({ params }: PageProps<"/app/heures/[
             date: dayKey(entry.start),
             startTime: timeOfDay(entry.start),
             endTime: entry.end ? timeOfDay(entry.end) : timeOfDay(new Date()),
-            breakMinutes: entry.breakMinutes,
+            pauses: toPauseInputs(breaks),
+            breakMinutes: Math.max(0, entry.breakMinutes - breakMinutesOf(breaks)),
             kind: entry.kind,
             note: entry.note,
           }}

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { syncOp, type SyncOp } from "@/lib/validation/entries";
 
 export type OpResult = { clientId: string; ok: boolean; error?: string };
@@ -47,6 +48,8 @@ export async function applyOps(userId: string, rawOps: unknown[]): Promise<OpRes
         start: new Date(op.start),
         end,
         breakMinutes: op.breakMinutes,
+        // Pauses avec horaire : remplacées si l'opération les donne, sinon inchangées
+        ...(op.breaks !== undefined ? { breaks: op.breaks.length ? op.breaks : Prisma.DbNull } : {}),
         kind: op.kind,
         note: op.note ?? null,
       };

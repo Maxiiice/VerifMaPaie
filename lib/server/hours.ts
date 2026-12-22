@@ -6,6 +6,7 @@ import { aggregate, loadRangeForMonth, summarizeDays, type DaySummary, type Entr
 import { readAlertSettings } from "@/lib/time/limits";
 import { addDays, fromParisLocal, monthRange } from "@/lib/time/tz";
 import type { Contract, PayProfile } from "@/lib/generated/prisma/client";
+import { readBreaks } from "@/lib/time/breaks";
 
 export type ContractWithProfile = Contract & { profile: PayProfile | null; params: ProfileParams };
 
@@ -39,8 +40,8 @@ export async function listContracts(userId: string, at: Date = new Date()): Prom
   });
 }
 
-export function toEntryInput(e: { id: string; start: Date; end: Date | null; breakMinutes: number; kind: EntryInput["kind"] }): EntryInput {
-  return { id: e.id, start: e.start, end: e.end, breakMinutes: e.breakMinutes, kind: e.kind };
+export function toEntryInput(e: { id: string; start: Date; end: Date | null; breakMinutes: number; breaks?: unknown; kind: EntryInput["kind"] }): EntryInput {
+  return { id: e.id, start: e.start, end: e.end, breakMinutes: e.breakMinutes, breaks: readBreaks(e.breaks), kind: e.kind };
 }
 
 export type ContractMonth = {

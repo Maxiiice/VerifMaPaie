@@ -14,7 +14,7 @@ import { cn } from "cn";
 type Kind = keyof typeof ENTRY_KIND_LABELS;
 export type TimerContract = { id: string; label: string; missions: { id: string; label: string }[] };
 /** breakMinutes : pauses non payées déjà prises pendant ce pointage. */
-export type RunningTimer = { clientId: string; start: string; contractId: string; missionId: string | null; kind: Kind; breakMinutes?: number };
+export type RunningTimer = { clientId: string; start: string; contractId: string; missionId: string | null; kind: Kind; breakMinutes?: number; breaks?: { start: string; end: string }[] };
 /**
  * Pause non payée : le pointage reste ouvert ; à la reprise, la durée de la pause s'ajoute à sa pause
  * (déduite du temps de travail). Gardée sur l'appareil.
@@ -80,7 +80,7 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
   const progress = t ? Math.min(1, t.total / (10 * 3600)) : 0;
 
   function save(op: RunningTimer & { end: string | null; breakMinutes: number }, ok: string, offline: string) {
-    return saveOps([{ type: "upsertEntry", ...op, source: "TIMER" }])
+    return saveOps([{ type: "upsertEntry", ...op, breaks: op.breaks ?? [], source: "TIMER" }])
       .then((r) => {
         if (r.status === "queued") toast(offline);
         else toast.success(ok);
@@ -117,7 +117,13 @@ export function TimerCard({ contracts, running: serverRunning }: { contracts: Ti
 
   /** Reprise : la durée de la pause s'ajoute à la pause du pointage. */
   function resume(p: Pause) {
-    const timer: RunningTimer = { ...p.timer, breakMinutes: Math.min(720, (p.timer.breakMinutes ?? 0) + pausedMinutes(p)) };
+    const at = new Date().toISOString();
+    // La pause garde ses vraies heures : retirée exactement de la nuit, du dimanche…
+    const timer: RunningTimer = {
+      ...p.timer,
+      breakMinutes: Math.min(720, (p.timer.breakMinutes ?? 0) + pausedMinutes(p)),
+      breaks: pausedMinutes(p) > 0 ? [...(p.timer.breaks ?? []), { start: p.since, end: at }] : p.timer.breaks,
+    };
     setRunning(timer);
     setPause(null);
     setNow(Date.now());

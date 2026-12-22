@@ -307,8 +307,13 @@ Les limites connues sont regroupées à la fin.
 
 - **Revu à la demande de l'utilisateur** (la première version créait une seconde plage) : une coupure est une **pause non payée**,
   déduite du temps de travail du même pointage. Un poste reste **un seul pointage** (début, fin, pause), même s'il passe minuit.
-- **Saisie manuelle** : une seule plage, champ « Pause non payée (minutes) ». Une fin plus tôt que le début = fin le lendemain.
-  Le moteur découpe le pointage par jour de Paris (dimanche, férié, nuit restent justes) ; la pause est retirée au prorata.
+- **Pauses avec horaire** (`TimeEntry.breaks`, JSON `[{start,end}]`) : chaque pause non payée a son heure de début et de fin et
+  est retirée **à l'heure exacte** (une pause de 23:45 à 00:15 un dimanche ôte 15 min au dimanche et 15 min au lundi ; la nuit
+  aussi est exacte). `breakMinutes` reste le total ; la part sans horaire (anciens pointages, « je ne connais que la durée »)
+  est retirée au prorata. Le formulaire place une heure plus tôt que le début du poste au lendemain et refuse une pause hors
+  du poste ou qui en chevauche une autre (`lib/time/breaks.ts`, testé). Le chrono enregistre les vraies heures de chaque pause.
+  La duplication de semaine décale les pauses avec le poste.
+- **Saisie manuelle** : une seule plage (début, fin, pauses). Une fin plus tôt que le début = fin le lendemain.
 - **Chrono** : « Pause non payée (je dépointe) » arrête le compteur sans fermer le pointage (pause gardée sur l'appareil,
   IndexedDB) ; « Je reprends » ajoute la durée de la pause à celle du pointage ; « Ma journée est finie » termine le pointage
   à l'heure du début de la pause. À la fin, la pause indiquée s'ajoute aux pauses déjà prises.

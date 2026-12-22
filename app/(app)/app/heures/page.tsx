@@ -13,6 +13,7 @@ import { requireUser } from "@/lib/server/dal";
 import { getMonthData } from "@/lib/server/hours";
 import { holidayName } from "@/lib/time/holidays";
 import { dayKey, todayKey, weekStartKey } from "@/lib/time/tz";
+import { readBreaks } from "@/lib/time/breaks";
 
 export const metadata = { title: "Heures" };
 
@@ -53,6 +54,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/app/heures
       start: e.start.toISOString(),
       end: e.end?.toISOString() ?? null,
       breakMinutes: e.breakMinutes,
+      breaks: readBreaks(e.breaks)?.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })) ?? null,
       kind: e.kind,
       note: e.note,
       contractLabel: labels.get(e.contractId) ?? "",

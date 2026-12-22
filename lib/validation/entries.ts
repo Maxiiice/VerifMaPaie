@@ -12,6 +12,8 @@ export const upsertEntryOp = z
     start: z.iso.datetime({ offset: true }),
     end: z.iso.datetime({ offset: true }).nullable(),
     breakMinutes: z.number().int().min(0).max(720).default(0),
+    /** Pauses avec leurs heures (comprises dans breakMinutes) ; absent = inchangé */
+    breaks: z.array(z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) })).max(12).optional(),
     kind: z.enum(ENTRY_KINDS).default("NORMAL"),
     note: z.string().trim().max(500).nullish(),
     source: z.enum(["TIMER", "MANUAL"]).default("MANUAL"),
@@ -25,6 +27,19 @@ export const upsertEntryOp = z
       else if (end - start > MAX_ENTRY_MS) ctx.addIssue({ code: "custom", path: ["end"], message: "Un pointage ne peut pas dépasser 24 h" });
       else if (op.breakMinutes * 60_000 >= end - start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée" });
     }
+    let timed = 0;
+    let last = start;
+    for (const b of [...(op.breaks ?? [])].sort((x, y) => x.start.localeCompare(y.start))) {
+      const bs = Date.parse(b.start);
+      const be = Date.parse(b.end);
+      if (be <= bs || bs < last || (op.end && be > Date.parse(op.end))) {
+        ctx.addIssue({ code: "custom", path: ["breaks"], message: "Pause en dehors du poste ou qui en chevauche une autre" });
+        return;
+      }
+      timed += (be - bs) / 60_000;
+      last = be;
+    }
+    if (timed > op.breakMinutes + 1) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La durée totale de pause est inférieure aux pauses saisies" });
   });
 
 export const deleteEntryOp = z.object({ type: z.literal("deleteEntry"), clientId: z.string().min(8).max(64) });

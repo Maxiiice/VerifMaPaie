@@ -21,7 +21,7 @@ export default async function NewEntryPage({ searchParams }: PageProps<"/app/heu
         <EmptyState art="folder" title="Aucun contrat" action={<Button asChild><Link href="/app/contrats/nouveau">Créer un contrat</Link></Button>} />
       ) : (
         <div className="max-w-xl rounded-3xl border bg-card p-5 shadow-card sm:p-7">
-          <EntryForm contracts={contracts} values={{ date, startTime: "08:00", endTime: "16:00", breakMinutes: 30, kind: "NORMAL" }} />
+          <EntryForm contracts={contracts} values={{ date, startTime: "08:00", endTime: "16:00", breakMinutes: 0, pauses: [], kind: "NORMAL" }} />
         </div>
       )}
     </>

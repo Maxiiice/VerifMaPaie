@@ -15,6 +15,7 @@ export type QueuedOp =
       start: string;
       end: string | null;
       breakMinutes: number;
+      breaks?: { start: string; end: string }[];
       kind: "NORMAL" | "NIGHT" | "SUNDAY" | "HOLIDAY" | "ON_CALL";
       note?: string | null;
       source: "TIMER" | "MANUAL";

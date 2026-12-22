@@ -16,6 +16,8 @@ export type EntryRow = {
   start: string;
   end: string | null;
   breakMinutes: number;
+  /** Pauses avec horaire (ISO) */
+  breaks?: { start: string; end: string }[] | null;
   kind: keyof typeof ENTRY_KIND_LABELS;
   note: string | null;
   contractLabel: string;
@@ -59,6 +61,7 @@ export function EntryList({ entries, empty }: { entries: EntryRow[]; empty?: Rea
               {e.contractLabel}
               {e.missionLabel ? ` · ${e.missionLabel}` : ""}
               {e.breakMinutes ? ` · pause ${e.breakMinutes} min` : ""}
+              {e.breaks?.length ? ` (${e.breaks.map((b) => `${time(b.start)}–${time(b.end)}`).join(", ")})` : ""}
               {e.note ? ` · ${e.note}` : ""}
             </p>
           </div>

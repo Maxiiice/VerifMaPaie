@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/server/dal";
 import { addDays, dayKey, fromParisLocal, timeOfDay, weekStartKey } from "@/lib/time/tz";
 import { dateKeySchema, expenseSchema, templateSchema } from "@/lib/validation/entries";
 import type { FormState } from "@/lib/validation/auth";
+import { readBreaks } from "@/lib/time/breaks";
+import { Prisma } from "@/lib/generated/prisma/client";
 
 export type ActionResult = { ok: boolean; message: string };
 
@@ -98,6 +100,12 @@ export async function duplicateWeekAction(fromWeek: string, toWeek: string): Pro
         start,
         end,
         breakMinutes: e.breakMinutes,
+        // Pauses avec horaire : décalées comme le début du poste
+        breaks: (() => {
+          const shift = start.getTime() - e.start.getTime();
+          const b = readBreaks(e.breaks);
+          return b ? b.map((x) => ({ start: new Date(x.start.getTime() + shift).toISOString(), end: new Date(x.end.getTime() + shift).toISOString() })) : Prisma.DbNull;
+        })(),
         kind: e.kind,
         note: e.note,
         source: "DUPLICATE" as const,

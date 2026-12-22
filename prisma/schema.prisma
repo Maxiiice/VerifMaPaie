@@ -237,6 +237,8 @@ model TimeEntry {
   start        DateTime
   end          DateTime?
   breakMinutes Int         @default(0)
+  /// Pauses non payées avec leurs heures : [{ start, end }] (ISO). breakMinutes = total, pauses sans horaire comprises
+  breaks       Json?
   kind         EntryKind   @default(NORMAL)
   note         String?     @db.VarChar(500)
   source       EntrySource @default(MANUAL)
