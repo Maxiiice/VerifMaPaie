@@ -35,7 +35,7 @@
     "motion": "^15.0.3",
     "next": "16.5.3",
     "next-auth": "^5.0.0-beta.32",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^11.4.1",
     "otplib": "^13.6.0",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
@@ -70,9 +70,17 @@
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "tesseract.js@7.0.0": false
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "overrides": {
+    "nodemailer": "$nodemailer",
+    "mysql2": "^3.27.0",
+    "eslint": "$eslint",
+    "effect": "^3.22.6"
   }
 }
