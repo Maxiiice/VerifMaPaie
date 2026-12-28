@@ -1,4 +1,4 @@
-import { round4 } from "@/lib/payroll/engine";
+import { MAX_GROSS_PERCENT, round4 } from "@/lib/payroll/engine";
 import type { Bonus, Contribution, ProfileParams } from "@/lib/payroll/profile-schema";
 import type { CheckLine } from "./check";
 import { labelSimilarity } from "./check";
@@ -74,6 +74,8 @@ export function linesToProfile(lines: CheckLine[], totals: PayslipTotals, base: 
   p.ifmPercent = rateOf("IFM") ?? p.ifmPercent;
   p.precarityPercent = rateOf("PRECARITY") ?? p.precarityPercent;
   p.iccpPercent = rateOf("ICCP") ?? p.iccpPercent;
+  // IFM, précarité ou ICCP payées sur ce bulletin : elles sont versées au fil des mois, pas en une fois à la fin
+  if (["IFM", "PRECARITY", "ICCP"].some((code) => (abs(first(code)?.amount ?? null) ?? 0) > 0)) p.endOfContractPayment = "MONTHLY";
   p.withholdingRatePercent = rateOf("PAS") ?? p.withholdingRatePercent;
   p.mealAllowanceAmount = rateOf("MEAL_ALLOWANCE") ?? (first("MEAL_ALLOWANCE")?.base === 1 ? abs(first("MEAL_ALLOWANCE")!.amount) : null) ?? p.mealAllowanceAmount;
   p.kmRate = rateOf("KM_ALLOWANCE") ?? p.kmRate;
@@ -117,11 +119,14 @@ export function linesToProfile(lines: CheckLine[], totals: PayslipTotals, base: 
     const baseAbs = abs(l.base);
     let baseKind: Contribution["baseKind"] = "GROSS";
     let basePercent: number | null = null;
-    if (/tranche 2|\bt2\b|tranche b|\btb\b/.test(n)) baseKind = "ABOVE_CEILING";
+    const ratio = gross && baseAbs != null ? Math.round((baseAbs / gross) * 10_000) / 100 : null;
+    if (/\bh supp?\b|heures? sup|\bhs\b|heures? compl/.test(n)) baseKind = "OVERTIME";
+    else if (/tranche 2|\bt2\b|tranche b|\btb\b/.test(n)) baseKind = "ABOVE_CEILING";
     else if (/plafon|tranche 1|\bt1\b|tranche a|\bta\b/.test(n) && !/deplafon/.test(n)) baseKind = "CAPPED";
-    else if (gross && baseAbs != null && Math.abs(baseAbs - gross) > 0.02) {
+    // Base bien au-dessus du brut : cumul ou autre colonne lue à la place de l'assiette → assiette = brut
+    else if (ratio != null && Math.abs(baseAbs! - gross!) > 0.02 && ratio <= MAX_GROSS_PERCENT) {
       baseKind = "GROSS_PERCENT";
-      basePercent = Math.round((baseAbs / gross) * 10_000) / 100;
+      basePercent = ratio;
     }
     if (baseKind === "CAPPED" && gross && baseAbs != null && baseAbs < gross - 0.02) p.socialCeilingMonthly = baseAbs;
 
@@ -129,6 +134,12 @@ export function linesToProfile(lines: CheckLine[], totals: PayslipTotals, base: 
       used.add(existing.id);
       if (l.rate != null) existing.employeeRate = abs(l.rate);
       if (l.employerRate != null) existing.employerRate = abs(l.employerRate);
+      // Assiette enregistrée par une ancienne lecture fautive (cumul pris pour la base, H.Supp. sur le brut) : corrigée
+      const broken = existing.baseKind === "GROSS_PERCENT" && (existing.basePercent ?? 0) > MAX_GROSS_PERCENT;
+      if (broken || (baseKind === "OVERTIME" && existing.baseKind === "GROSS_PERCENT")) {
+        existing.baseKind = baseKind;
+        existing.basePercent = basePercent;
+      }
       continue;
     }
     if (p.contributions.length >= 40) break;

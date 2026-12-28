@@ -38,8 +38,9 @@ export const contributionSchema = z.object({
    * CAPPED : brut soumis plafonné (plafond saisi dans le profil)
    * ABOVE_CEILING : part du brut au-delà du plafond
    * GROSS_PERCENT : pourcentage du brut (ex. assiette CSG/CRDS — pourcentage saisi)
+   * OVERTIME : rémunération des heures supplémentaires et complémentaires du mois (ex. « CSG/CRDS sur H.Supp. »)
    */
-  baseKind: z.enum(["GROSS", "CAPPED", "ABOVE_CEILING", "GROSS_PERCENT"]),
+  baseKind: z.enum(["GROSS", "CAPPED", "ABOVE_CEILING", "GROSS_PERCENT", "OVERTIME"]),
   basePercent: percent.nullable().default(null),
   employeeRate: percent.nullable().default(null),
   employerRate: percent.nullable().default(null),

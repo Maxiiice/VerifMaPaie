@@ -229,16 +229,29 @@ function sum(lines: ExpectedLine[], pick: (l: ExpectedLine) => boolean = () => t
   return round2(lines.filter(pick).reduce((s, l) => s + (l.amount ?? 0), 0));
 }
 
-function contributionBase(kind: Contribution["baseKind"], subjectGross: number, p: ProfileParams, c: Contribution): number | null {
-  switch (kind) {
+/**
+ * Au-delà, un « pourcentage du brut » n'est pas une assiette réelle : c'est une base mal lue sur un bulletin
+ * (cumul annuel, autre colonne). Seuil de cohérence, pas un taux légal : les assiettes réduites ou majorées
+ * (CSG, prévoyance) restent proches du brut.
+ */
+export const MAX_GROSS_PERCENT = 110;
+
+function contributionBase(c: Contribution, subjectGross: number, overtimePay: number, p: ProfileParams): { base: number | null; note?: string } {
+  switch (c.baseKind) {
     case "GROSS":
-      return subjectGross;
+      return { base: subjectGross };
     case "CAPPED":
-      return p.socialCeilingMonthly == null ? null : Math.min(subjectGross, p.socialCeilingMonthly);
+      return p.socialCeilingMonthly == null ? { base: null, note: "Plafond non paramétré" } : { base: Math.min(subjectGross, p.socialCeilingMonthly) };
     case "ABOVE_CEILING":
-      return p.socialCeilingMonthly == null ? null : Math.max(0, round2(subjectGross - p.socialCeilingMonthly));
+      return p.socialCeilingMonthly == null ? { base: null, note: "Plafond non paramétré" } : { base: Math.max(0, round2(subjectGross - p.socialCeilingMonthly)) };
+    case "OVERTIME":
+      return { base: overtimePay };
     case "GROSS_PERCENT":
-      return c.basePercent == null ? null : round2((subjectGross * c.basePercent) / 100);
+      if (c.basePercent == null) return { base: null, note: "Pourcentage d'assiette non paramétré" };
+      if (c.basePercent > MAX_GROSS_PERCENT) {
+        return { base: subjectGross, note: `Assiette enregistrée incohérente (${c.basePercent} % du brut) : calculée sur le brut. À corriger dans les taux.` };
+      }
+      return { base: round2((subjectGross * c.basePercent) / 100) };
   }
 }
 
@@ -293,13 +306,14 @@ export function computePayroll(input: PayrollInput): PayrollResult {
   const gross = sum(remuneration);
   const grossPartial = remuneration.some((l) => l.status === "UNCONFIGURED");
   const subjectGross = sum(remuneration, (l) => l.subject !== false);
+  const overtimePay = sum(remuneration, (l) => l.category === "OVERTIME" || l.category === "COMPLEMENTARY");
 
   // Cotisations salariales (et patronales pour information)
   let employee = 0;
   let employer = 0;
   let addBack = 0;
   for (const c of p.contributions) {
-    const base = contributionBase(c.baseKind, subjectGross, p, c);
+    const { base, note } = contributionBase(c, subjectGross, overtimePay, p);
     const amount = base == null || c.employeeRate == null ? null : round2((base * c.employeeRate) / 100);
     const employerAmount = base == null || c.employerRate == null ? null : round2((base * c.employerRate) / 100);
     lines.push({
@@ -311,7 +325,7 @@ export function computePayroll(input: PayrollInput): PayrollResult {
       amount,
       employerAmount,
       status: amount == null && employerAmount == null ? "UNCONFIGURED" : "COMPUTED",
-      note: base == null ? (c.baseKind === "GROSS_PERCENT" ? "Pourcentage d'assiette non paramétré" : "Plafond non paramétré") : undefined,
+      note,
     });
     employee += amount ?? 0;
     employer += employerAmount ?? 0;

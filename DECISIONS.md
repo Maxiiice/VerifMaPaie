@@ -415,6 +415,19 @@ Les limites connues sont regroupées à la fin.
 - Pas encore fait (dépend de l'application) : authentification par jeton pour l'API mobile (la session actuelle est un cookie),
   notifications push natives (APNs / FCM).
 
+### Assiettes de cotisations déduites des bulletins : garde-fous
+
+Cas signalé : net attendu de 907 € pour 92,75 h, à cause d'une « Complémentaire Tranche » de 556 € (base 11 605,27 € pour
+un brut de 1 654,94 €). L'import avait transformé cette base en « 701 % du brut ».
+
+- **Seuil de cohérence `MAX_GROSS_PERCENT` = 110 %** (pas un taux légal) : une assiette « % du brut » au-delà vient d'une
+  base mal lue (cumul, autre colonne). À l'import, elle devient « brut » ; dans le moteur, un profil déjà enregistré ainsi
+  est calculé sur le brut avec une note qui invite à corriger. Un nouvel import du bulletin corrige le profil.
+- **Nouvelle assiette « Heures supplémentaires »** (`OVERTIME`) : les lignes « … sur H.Supp. » portent sur la rémunération
+  des heures sup et complémentaires du mois, pas sur un pourcentage fixe du brut (nulle s'il n'y en a pas).
+- **Versement de l'IFM, de la précarité et de l'ICCP** : s'il y en a une payée sur le bulletin importé, le profil passe à
+  « chaque mois ». Sinon le choix de l'utilisateur est gardé.
+
 ### Bulletins d'agence d'intérim : lecture corrigée (dictionnaire v3)
 
 Des écarts « Salaire brut » et « Net avant impôt » sur de vrais bulletins d'intérim venaient de la lecture, pas des bulletins :

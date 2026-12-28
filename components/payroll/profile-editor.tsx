@@ -297,6 +297,7 @@ export function ProfileEditor({
                   <option value="CAPPED">Brut plafonné</option>
                   <option value="ABOVE_CEILING">Au-delà du plafond</option>
                   <option value="GROSS_PERCENT">% du brut</option>
+                  <option value="OVERTIME">Heures supplémentaires</option>
                 </select>
               </div>
               {c.baseKind === "GROSS_PERCENT" && (
